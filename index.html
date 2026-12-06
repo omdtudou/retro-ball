@@ -310,6 +310,23 @@ table.t td.tnm{width:100%;max-width:0}
 .lnum::-webkit-outer-spin-button,.lnum::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .lnum:focus{outline:1px solid var(--hi)}
 .lnum.over,.H.over,.b.mini2.over{color:#c77dff}
+
+/* 1v1 online */
+.vsb{font:700 8px/10px var(--h);color:var(--k);background:var(--c);padding:1px 3px;white-space:nowrap}
+.vssw{display:inline-block;width:10px;height:10px;box-shadow:0 0 0 1px var(--k)}
+.vskit{padding:2px;background:transparent;line-height:0}
+.vskit.on{box-shadow:0 0 0 1px var(--hi)}
+.vsbig{font:700 16px/18px var(--h)}
+.vscode{font:700 16px/18px var(--h);letter-spacing:2px;color:var(--hi);background:var(--k);padding:3px 8px}
+.vscard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 8px 8px}
+.vsinc{padding:10px 8px 6px;box-shadow:0 -1px 0 0 var(--hi),0 1px 0 0 var(--hi),-1px 0 0 0 var(--hi),1px 0 0 0 var(--hi)}
+.vsfin{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;min-width:220px;padding:14px 12px 10px}
+.vsfin .row{width:100%}
+.r{text-align:right}
+.vsdots::after{content:'...';animation:vsd 1.2s steps(4) infinite;display:inline-block;width:12px;text-align:left;overflow:hidden;vertical-align:bottom}
+@keyframes vsd{0%{width:0}100%{width:12px}}
+.vsm .mctl .mbtn.big{min-width:62px}
+.vshow{font-size:8px;line-height:10px}.vshow b{font:700 8px/10px var(--h);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -2037,7 +2054,7 @@ const heatBonus = e => (blazing(e) ? .085 : (e.hot || 0) >= 3 ? .055 : (e.hot ||
 function dunkCost(e, st) { return Math.max(6, 11 + (st ? st.steps * 4 : 3) + Math.max(0, (e.wt || 210) - 215) * .08 - ((e.b0 ? e.b0.reb : e.reb) - 5) * .8); }
 const entPid = e => (e.p ? e.p.id : e.op ? e.op.id : null);
 function strain(e, cost, bad) {
-  if (M.demo || M.tut || e.hurt) return false;
+  if (M.demo || M.tut || M.online || e.hurt) return false;
   setLegs(e, e.legs - cost);
   const pid = entPid(e);
   if (e.k === 0 && pid !== null) { const s = M.strain[pid] || (M.strain[pid] = { cost: 0, dunks: 0, legs: 100 }); s.cost += cost; s.dunks++; s.legs = Math.round(e.legs); }
@@ -2056,7 +2073,7 @@ function hurtEnt(e) {
 }
 const newBox = () => ({ pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0 });
 function doSubs() {
-  if (!M || M.demo) return;
+  if (!M || M.demo || M.online) return;
   while (M.subQ.length) {
     const e = M.subQ.shift(), T = M.tm[e.k]; if (T.ents[e.i] !== e) continue;
     const out = new Set(M.hurt.map(h => h.pid)); let ne = null;
@@ -2328,7 +2345,7 @@ const SFX = {
   fanfare: () => { [[523, 0], [659, .13], [784, .26], [1047, .39], [784, .62], [1047, .75]].forEach(([f, d]) => tone(f, .14, 'square', .05, 0, d)); [1047, 1319, 1568].forEach(f => tone(f, .9, 'triangle', .05, 0, .95)); tone(523, .9, 'square', .03, 0, .95); },
   pop: () => tone(90 + Math.random() * 60, .12, 'sawtooth', .025, -50)
 };
-function sfx(n) { if (SFX[n]) SFX[n](); }
+function sfx(n) { if (SFX[n]) SFX[n](); if (M && M.online && M.sfxLog) { M.sfxLog.push([M.t, n, ++M.sfxId]); if (M.sfxLog.length > 12) M.sfxLog.shift(); } }
 
 /* ================= match state ================= */
 let M = null;
@@ -2485,14 +2502,16 @@ function fitCanvas() {
   M.k = k; M.g.setTransform(k, 0, 0, k, 0, 0); M.g.imageSmoothingEnabled = false;
 }
 function wait(t, fn) { M.timer = { t, fn }; }
-function popup(s, x, y, z, c, sc) { M.pop.push({ s, x, y, z, t: 0, c: c || '#ffffff', sc: sc || 2 }); }
+function popup(s, x, y, z, c, sc) { M.pop.push({ s, x, y, z, t: 0, c: c || '#ffffff', sc: sc || 2, id: (M.popId = (M.popId || 0) + 1) }); }
 function tick(s) { if (M) { M.ticker = s; M.tickT = 0; } }
 function banner(s, sub) {
+  if (M && M.online) M.ban2 = s ? { s, sub: sub || '' } : null;
   const el = $('#ovl'); if (!el) return;
   el.innerHTML = s ? `<div class="bx banner"><b>${esc(s)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>` : '';
 }
 const ballOwner = () => M.tm[M.ball.k].ents[M.ball.mode === 'pass' ? M.ball.to : M.ball.i];
 const userHas = () => M.pos === 0 && !M.auto[0];
+const isHuman = k => (k === 0 ? !M.auto[0] : !!M.remote1);
 
 /* ---------- input ---------- */
 function toV(e) { const r = M.cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH }; }
@@ -2521,7 +2540,7 @@ function bindMatch() {
   const bs = $('#bShoot');
   bs.addEventListener('pointerdown', e => {
     e.preventDefault(); audioInit(); if (!M || M.paused) return;
-    if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) { toggleFF(); return; }
+    if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) { if (!M.online) toggleFF(); return; }
     try { bs.setPointerCapture(e.pointerId); } catch (err) { /* ok */ } bs.classList.add('on'); shootDown();
   });
   const su = e => { e.preventDefault(); bs.classList.remove('on'); shootUp(); };
@@ -2547,21 +2566,21 @@ function tapCourt(x, y) {
 }
 function toggleFF() { if (!M) return; M.ff = !M.ff; G.settings.ff = M.ff; saveGame(); sfx('ui'); }
 function keyDown(e) {
-  if (!M || M.dead || M.demo) return;
+  if (!M || M.dead || M.demo || M.guestView) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) e.preventDefault();
   if (k === 'Escape' || k === 'p') { if (M.paused) resumeMatch(); else pauseMatch(false); return; }
   if (M.paused) { if (k === ' ' || k === 'Enter') resumeMatch(); return; }
   audioInit();
-  if (k === 'f') { toggleFF(); return; }
-  if (k === ' ') { if (!e.repeat) { if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) toggleFF(); else shootDown(); } return; }
+  if (k === 'f') { if (!M.online) toggleFF(); return; }
+  if (k === ' ') { if (!e.repeat) { if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) { if (!M.online) toggleFF(); } else shootDown(); } return; }
   if (k === 'Shift' || k === 'x' || k === 'j') { if (!e.repeat) userJuke(); return; }
   if (k >= '1' && k <= '5') { if (M.phase === 'live' && userHas()) passTo(0, +k - 1); return; }
   M.keys.add(k);
   if (M.jukePend > 0) { readInput(); if (Math.hypot(M.in.x, M.in.y) >= .2) fireJuke(); }
 }
 function keyUp(e) {
-  if (!M || M.dead || M.demo) return;
+  if (!M || M.dead || M.demo || M.guestView) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === ' ') { shootUp(); return; }
   M.keys.delete(k);
@@ -2586,6 +2605,7 @@ function controlsHTML() {
     <li><b>Defense</b> Plays itself. Pick a scheme with YOUR D before tip-off. F to fast forward.</li></ul>`;
 }
 function pauseMatch(help) {
+  if (M && M.online) { onlineMenu(); return; }
   if (!M || M.phase === 'final') return;
   M.paused = true; M.pauseHelp = !!help; M.keys.clear(); M.in.x = M.in.y = 0;
   const el = $('#pov'); el.hidden = false;
@@ -2725,9 +2745,19 @@ function userHandler(h, dt) {
   h.x += ix * sp * dt; h.y += iy * sp * dt; h.moving = Math.hypot(ix, iy) > .15;
   if (Math.abs(ix) > .15) h.fx = ix > 0 ? 1 : -1;
 }
-const inDunkRange = h => h && h.k === 0 && h.canD && dst(h.x, h.y, HXS[0], HY) < DUNK_R;
+function remoteHandler(h, dt) {
+  let ix = M.remote1.x, iy = M.remote1.y; const m = Math.hypot(ix, iy);
+  if (m > 1) { ix /= m; iy /= m; }
+  let sp = 13.6 + h.spd * .85 - (h.wt - 215) * .012;
+  if (M.juke > 0) { M.juke -= dt; sp *= 2; ix = M.jx; iy = M.jy; }
+  if (M.gather) sp *= .55;
+  if (M.press > .08 && dst(h.x, h.y, HXS[h.k], HY) < 20) sp *= .72;
+  h.x += ix * sp * dt; h.y += iy * sp * dt; h.moving = Math.hypot(ix, iy) > .15;
+  if (Math.abs(ix) > .15) h.fx = ix > 0 ? 1 : -1;
+}
+const inDunkRange = h => h && isHuman(h.k) && h.canD && dst(h.x, h.y, HXS[h.k], HY) < DUNK_R;
 function userJuke() {
-  if (M && !M.paused && M.phase === 'dunk') { qteInput('J'); return; }
+  if (M && !M.paused && M.phase === 'dunk') { if (M.dunk && !(M.dunk.k || 0)) qteInput('J'); return; }
   if (!M || M.paused || M.phase !== 'live' || !userHas() || M.jukeCd > 0) return;
   readInput();                                   // use the keys held right now, not last frame's
   if (Math.hypot(M.in.x, M.in.y) < .2) { if (!(M.jukePend > 0)) M.jukePend = .09; return; }  // Shift a hair before the direction key: wait for it
@@ -2861,7 +2891,7 @@ function collide(h, D, dt) {
       contact.stealCd = rnd(1.6, 2.4);
       const hx = HXS[h.k], inPaint = dst(h.x, h.y, hx, HY) < 15, front = (contact.x - h.x) * (hx - h.x) + (contact.y - h.y) * (HY - h.y) > 0;
       if (R() < clamp(.03 + (contact.def - h.spd) * .007, .01, .06) * mul) steal(contact, false);
-      else if (!M.demo && !M.tut && inPaint && front && h.moving && R() < (h.k === 0 && !M.auto[0] ? .1 : .03) * (D.k === 1 ? Math.max(.6, mul) : 1)) charge(h, contact);
+      else if (!M.demo && !M.tut && inPaint && front && h.moving && R() < (isHuman(h.k) ? .1 : .03) * (D.k === 1 ? Math.max(.6, mul) : 1)) charge(h, contact);
     }
   } else M.press = Math.max(0, M.press - dt * 2);
 }
@@ -2924,34 +2954,36 @@ function blockChance(h, d, c, kind) {
 function shotZone(k, x, y, kind) { if (kind === 'layup' || dst(x, y, HXS[k], HY) < 8) return 'paint'; return isThree(k, x, y) ? 'three' : 'mid'; }
 const zoneOf = (e, z) => (e.zones ? e.zones[z] || 0 : 0);
 function greenW(sht, c) { return clamp(.1 + sht * .009 - c * .05, .05, .2); }
-function shootDown() {
+function shootDown(k) {
+  k = k || 0;
   if (!M || M.paused) return;
-  if (M.phase === 'dunk') { qteInput('S'); return; }
-  if (M.phase === 'live' && userHas()) {
-    const h = M.tm[0].ents[M.ball.i], d = dst(h.x, h.y, HXS[0], HY);
+  if (M.phase === 'dunk') { if (M.dunk && M.dunk.k === k) qteInput('S'); return; }
+  if (M.phase === 'live' && M.pos === k && isHuman(k)) {
+    const h = M.tm[k].ents[M.ball.i], d = dst(h.x, h.y, HXS[k], HY);
     if (M.gather) return;
     if (d < DUNK_R && h.canD) { M.gather = { t: 0 }; return; }
-    if (d < 6.25) launch(0, h.i, 'layup');
+    if (d < 6.25) launch(k, h.i, 'layup');
     else { M.phase = 'meter'; M.meter = { t: 0 }; h.moving = false; M.juke = 0; }
-  } else if (M.phase === 'ft' && M.ft && M.ft.k === 0 && M.ft.state === 'aim') ftShoot();
+  } else if (M.phase === 'ft' && M.ft && M.ft.k === k && M.ft.state === 'aim') ftShoot();
 }
-function shootUp() {
+function shootUp(k, mt) {
+  k = k || 0;
   if (!M || M.paused) return;
-  if (M.gather) { M.gather = null; if (M.phase === 'live' && userHas()) launch(0, M.ball.i, 'layup'); return; }
-  if (M.phase === 'meter') launch(0, M.ball.i, 'jump', M.meter.t);
+  if (M.gather) { if (M.pos !== k) return; M.gather = null; if (M.phase === 'live' && isHuman(k)) launch(k, M.ball.i, 'layup'); return; }
+  if (M.phase === 'meter' && M.pos === k) launch(k, M.ball.i, 'jump', mt !== undefined ? mt : M.meter.t);
 }
 function updGather(h, dt) {
   const G2 = M.gather; G2.t += dt;
   if (G2.t < HOLD_T) return;
   M.gather = null;
-  if (dst(h.x, h.y, HXS[0], HY) < DUNK_R + 1) startDunk(h); else { M.phase = 'meter'; M.meter = { t: HOLD_T / METER_T }; h.moving = false; M.juke = 0; }
+  if (dst(h.x, h.y, HXS[h.k], HY) < DUNK_R + 1) startDunk(h); else { M.phase = 'meter'; M.meter = { t: HOLD_T / METER_T }; h.moving = false; M.juke = 0; }
 }
 function launch(k, i, kind, mt) {
   const A = M.tm[k], h = A.ents[i], hx = A.hoop, d = dst(h.x, h.y, hx, HY), three = kind === 'jump' && isThree(k, h.x, h.y);
   const { c, who } = contest(h); let prob, dunk = false, perfect = false;
   if (kind === 'layup') {
     const ins = h.sht * .4 + h.reb * .3 + h.spd * .3; prob = .62 + ins * .025 - c * .4 + (h.ht - 78) * .005;
-    if (d < 4.4 && c < .2 && h.rsum >= 10 && h.legs >= LEGS_RISK && !h.hurt && (k === 1 || M.auto[0] || !h.canD)) { dunk = true; prob = .97; }
+    if (d < 4.4 && c < .2 && h.rsum >= 10 && h.legs >= LEGS_RISK && !h.hurt && (!isHuman(k) || !h.canD)) { dunk = true; prob = .97; }
   } else {
     let tim;
     if (mt !== undefined) { const w = greenW(h.sht, c), err = Math.abs(mt - GC); perfect = err <= w / 2; tim = perfect ? .08 : -Math.min(.4, (err - w / 2) * 1.8); }
@@ -3231,16 +3263,17 @@ function startDunk(h) {
   const st = DUNKS[h.dstyle], ct = contest(h), seq = [], rejP = blockChance(h, ct.who, ct.c, 'dunk');
   for (let i = 0; i < st.steps; i++) seq.push(i === 0 ? 'S' : (R() < .5 ? 'S' : 'J'));
   const pw = (h.b0 ? h.b0.reb : h.reb) - 5;
-  const win = clamp(.21 + (h.dunkR - st.need) * .015 + zoneOf(h, 'paint') * .015 + pw * .012 - ct.c * .36 - (G.settings.diff - 1) * .03 - (h.legs < LEGS_WEAK ? (LEGS_WEAK - h.legs) / LEGS_WEAK * .1 : 0), .06, .34);
+  const DK = h.k, DH = HXS[DK], DD = M.tm[DK].dir;
+  const win = clamp(.21 + (h.dunkR - st.need) * .015 + zoneOf(h, 'paint') * .015 + pw * .012 - ct.c * .36 - (M.online ? 0 : G.settings.diff - 1) * .03 - (h.legs < LEGS_WEAK ? (LEGS_WEAK - h.legs) / LEGS_WEAK * .1 : 0), .06, .34);
   const side = h.y < HY ? -.7 : .7;
-  M.dunk = { i: h.i, st, col: DUNK_COL[st.n] || '#ffffff', seq, step: 0, t: 0, T: 0, ph: 'up', pt: 0, win, c: ct.c, who: ct.who, sx: h.x, sy: h.y, tx: HXS[0] - 1.6, ty: HY + side, perf: 0, trail: [], gT: 0, sq: -1, horn: !M.demo && M.clock < 1.2, rejP: rejP * clamp(1 - pw * .07, .55, 1.3), d0: dst(h.x, h.y, HXS[0], HY), pw };
+  M.dunk = { k: DK, i: h.i, st, col: DUNK_COL[st.n] || '#ffffff', seq, step: 0, t: 0, T: 0, ph: 'up', pt: 0, win, c: ct.c, who: ct.who, sx: h.x, sy: h.y, tx: DH - DD * 1.6, ty: HY + side, perf: 0, trail: [], gT: 0, sq: -1, horn: !M.demo && M.clock < 1.2, rejP: rejP * clamp(1 - pw * .07, .55, 1.3), d0: dst(h.x, h.y, DH, HY), pw };
   M.phase = 'dunk'; h.moving = false; M.juke = 0; M.meter = null; sfx('juke');
   dust(cpx(h.x) - cpx(M.cam), cpy(h.y), 10);
   tick(`${h.name} rises up for the ${st.n.toLowerCase()}!`);
 }
-function qteInput(b) {
+function qteInput(b, fr) {
   const D = M.dunk; if (!D || D.ph !== 'qte') return;
-  const h = M.tm[0].ents[D.i], frac = 1 - D.t / stepDur(D);
+  const h = M.tm[D.k].ents[D.i], frac = fr !== undefined ? fr : 1 - D.t / stepDur(D);
   if (b !== D.seq[D.step]) { dunkFail('wrong'); return; }
   if (frac > D.win) { dunkFail('early'); return; }
   const perfect = frac < D.win * .4; if (perfect) D.perf++;
@@ -3249,51 +3282,51 @@ function qteInput(b) {
   if (D.step >= D.seq.length) { D.ph = 'wind'; D.pt = 0; }
 }
 function dunkFail(why, force, noBlock) {
-  const D = M.dunk, h = M.tm[0].ents[D.i]; M.dunk = null;
+  const D = M.dunk, h = M.tm[D.k].ents[D.i], DH = HXS[D.k], DD = M.tm[D.k].dir; M.dunk = null;
   if (h.p) M.box[h.p.id].fga++;
   strain(h, dunkCost(h, D.st) + 6, true);
-  M.shot = { k: 0, i: D.i, three: false, kind: 'dunk', made: false, x: h.x, y: h.y };
+  M.shot = { k: D.k, i: D.i, three: false, kind: 'dunk', made: false, x: h.x, y: h.y };
   h.jump = .4;
   const blocked = !noBlock && D.who && (force || (D.c > .35 && R() < .5));
   if (blocked) {
     if (D.who.k === 0 && D.who.p) M.box[D.who.p.id].blk++;
     popup('STUFFED!', h.x, h.y, 12, '#ff5a6e'); sfx('steal'); tick(`${D.who.name} stuffs ${h.name} at the rim!`);
     M.fx.shake = .25; M.fx.mag = 2;
-    const a = Math.atan2(h.y - HY, h.x - HXS[0]) + rnd(-1, 1);
+    const a = Math.atan2(h.y - HY, h.x - DH) + rnd(-1, 1);
     M.ball.x = h.x; M.ball.y = h.y; looseBall(h.x, h.y, 8.5, Math.cos(a) * rnd(12, 18), Math.sin(a) * rnd(12, 18), rnd(4, 7));
   } else {
     popup(why === 'late' ? 'TOO LATE!' : why === 'wrong' ? 'WRONG BUTTON!' : 'TOO EARLY!', h.x, h.y, 12, '#ff5a6e', 1);
-    setTimeout(() => { if (M && M.phase === 'loose') popup('CLANK!', HXS[0], HY, 14, '#ff5a6e'); }, 0);
+    setTimeout(() => { if (M && M.phase === 'loose') popup('CLANK!', DH, HY, 14, '#ff5a6e'); }, 0);
     sfx('rim'); tick(`${h.name} clanks the ${D.st.n.toLowerCase()} off the rim.`); M.rimShake = .3;
-    M.ball.x = HXS[0] - .4; M.ball.y = HY; M.ball.z = 10; carom(h.x - 8, h.y, false);
+    M.ball.x = DH - DD * .4; M.ball.y = HY; M.ball.z = 10; carom(h.x - DD * 8, h.y, false);
   }
 }
 function dunkScore() {
-  const D = M.dunk, A = M.tm[0], h = A.ents[D.i], pts = 2;
+  const D = M.dunk, A = M.tm[D.k], h = A.ents[D.i], pts = 2;
   if (h.p) { const bx = M.box[h.p.id]; bx.fga++; bx.fgm++; }
-  scorePts(0, D.i, pts); M.swish[0] = .6; M.rimShake = .6; M.cheer = 2.4; sfx('swish'); tone(70, .35, 'sawtooth', .09, -30);
+  scorePts(D.k, D.i, pts); M.swish[D.k] = .6; M.rimShake = .6; M.cheer = D.k === 0 ? 2.4 : 0; sfx(D.k === 0 ? 'swish' : 'opp'); tone(70, .35, 'sawtooth', .09, -30);
   let ast = '';
-  if (M.assist && M.assist.k === 0 && M.assist.to === D.i && M.t - M.assist.t < 5) { const a = A.ents[M.assist.from]; if (a.p) M.box[a.p.id].ast++; ast = ` Assist ${a.last}.`; }
+  if (M.assist && M.assist.k === D.k && M.assist.to === D.i && M.t - M.assist.t < 5) { const a = A.ents[M.assist.from]; if (a.p) M.box[a.p.id].ast++; ast = ` Assist ${a.last}.`; }
   const hype = D.st.hype + (D.perf === D.seq.length ? 1 : 0);
   M.hype += hype; M.dunks.push({ name: h.name, dunk: D.st.n, hype, pid: h.p ? h.p.id : null });
   if (h.p) M.dunkXP[h.p.id] = (M.dunkXP[h.p.id] || 0) + 4 * D.seq.length;
   M.fx.ban = { s: D.st.n.toUpperCase() + '!', sub: `${h.last} +2` + (D.perf === D.seq.length ? '  PERFECT' : ''), c: D.col, t: 0 };
   tick(`${h.name} with the ${D.st.n.toLowerCase()}!${ast}`);
   D.foul = !M.tut && D.c > .3 && R() < .3;
-  if (D.horn) { M.clock = 0; D.bb = buzzerBeater(0, D.i, { pts: 2, dunk: true }); }
-  M.ball.mode = 'net'; M.ball.t = 0; M.ball.x = HXS[0]; M.ball.y = HY; M.ball.z = 9.4;
+  if (D.horn) { M.clock = 0; D.bb = buzzerBeater(D.k, D.i, { pts: 2, dunk: true }); }
+  M.ball.mode = 'net'; M.ball.t = 0; M.ball.x = HXS[D.k]; M.ball.y = HY; M.ball.z = 9.4;
 }
 function hangZ(h) { return Math.max(0, (cpy(h.y) - h.H - 1 - cpy(HY, 10)) / PZF); }
 function updDunk(dt) {
-  const D = M.dunk, h = M.tm[0].ents[D.i]; D.T += dt; D.pt += dt;
-  if (D.ph !== 'hang' && D.ph !== 'drop') { D.gT -= dt; if (D.gT <= 0) { D.gT = .045; M.fx.ghosts.push({ x: cpx(h.x) - cpx(M.cam), y: cpy(h.y), z: h.z, H: h.H, W: h.W, split: D.st.n === 'Between the Legs', thin: D.thin, c: M.tm[0].c1, life: .26, max: .26 }); } }
+  const D = M.dunk, h = M.tm[D.k].ents[D.i], DH = HXS[D.k], DD = M.tm[D.k].dir; D.T += dt; D.pt += dt;
+  if (D.ph !== 'hang' && D.ph !== 'drop') { D.gT -= dt; if (D.gT <= 0) { D.gT = .045; M.fx.ghosts.push({ x: cpx(h.x) - cpx(M.cam), y: cpy(h.y), z: h.z, H: h.H, W: h.W, split: D.st.n === 'Between the Legs', thin: D.thin, c: M.tm[D.k].c1, life: .26, max: .26 }); } }
   D.sq = D.T < .1 ? -1 : 0;
   if (D.ph === 'up') {
     const k = Math.min(1, D.pt / .3); h.x = D.sx + (D.tx - D.sx) * k * .75; h.y = D.sy + (D.ty - D.sy) * k * .75; h.z = 5 * Math.sin(k * Math.PI / 2);
     if (k >= 1) { D.ph = 'qte'; D.t = 0; D.pt = 0; }
   } else if (D.ph === 'qte') {
     D.t += dt; h.z = 5 + Math.sin(D.T * 6) * .25;
-    if (D.t > stepDur(D) * 1.08) dunkFail('late');
+    if (D.t > stepDur(D) * 1.08 + (D.k === 1 && M.remote1 ? .4 : 0)) dunkFail('late');
   } else if (D.ph === 'wind') {
     const k = Math.min(1, D.pt / .24); h.x += (D.tx - h.x) * Math.min(1, dt * 10); h.y += (D.ty - h.y) * Math.min(1, dt * 10); h.z = 5 + (hangZ(h) - 5) * k;
     if (k >= 1 && !D.judged) {
@@ -3303,27 +3336,28 @@ function updDunk(dt) {
     }
     if (k >= 1) {
       D.ph = 'hang'; D.pt = 0; h.z = hangZ(h);
-      const rx = cpx(HXS[0]) - cpx(M.cam), ry = cpy(HY, 10);
+      const rx = cpx(DH) - cpx(M.cam), ry = cpy(HY, 10);
       impactFx(rx, ry, D.col, D.st.hype + (D.perf === D.seq.length ? 1 : 0), true); dunkScore();
     }
   } else if (D.ph === 'hang') {
     h.z = hangZ(h);
-    if (M.ball.mode === 'net') { M.ball.t += dt; M.ball.z = Math.max(0, 9.4 - M.ball.t * 24); if (M.ball.z <= 0 && !D.bounced) { D.bounced = 1; dust(cpx(HXS[0]) - cpx(M.cam), cpy(HY), 5); } if (M.ball.t > .6) M.ball.mode = 'none'; }
+    if (M.ball.mode === 'net') { M.ball.t += dt; M.ball.z = Math.max(0, 9.4 - M.ball.t * 24); if (M.ball.z <= 0 && !D.bounced) { D.bounced = 1; dust(cpx(DH) - cpx(M.cam), cpy(HY), 5); } if (M.ball.t > .6) M.ball.mode = 'none'; }
     if (D.pt > .55) { D.ph = 'drop'; D.pt = 0; }
   } else if (D.ph === 'drop') {
-    h.z = Math.max(0, h.z - dt * 34); h.x -= dt * 3;
+    h.z = Math.max(0, h.z - dt * 34); h.x -= DD * dt * 3;
     if (h.z <= 0) {
       dust(cpx(h.x) - cpx(M.cam), cpy(h.y), 8); h.sq = 1; setTimeout(() => { h.sq = 0; }, 130);
       M.dunk = null; h.z = 0;
       strain(h, dunkCost(h, D.st));
-      if (D.foul) { popup('AND ONE!', h.x, h.y, 11, '#ffb627'); sfx('whistle'); M.phase = 'dead'; wait(.5, () => startFT(0, D.i, 1)); }
+      if (D.foul) { popup('AND ONE!', h.x, h.y, 11, '#ffb627'); sfx('whistle'); M.phase = 'dead'; wait(.5, () => startFT(D.k, D.i, 1)); }
       else if (M.clock <= .01) { M.phase = 'dead'; wait(D.bb ? 1.2 : .5, endPeriod); }
-      else startInbound(1);
+      else startInbound(1 - D.k);
     }
   }
 }
 function dunkPose(D, h, sx, feet) {
-  const head = feet - h.H, n = D.st.n, T = D.T, wk = D.ph === 'wind' ? Math.min(1, D.pt / .24) : 0, dir = 1;
+  const head = feet - h.H, n = D.st.n, T = D.T, wk = D.ph === 'wind' ? Math.min(1, D.pt / .24) : 0, dir = M.tm[D.k || 0].dir;
+  const S0 = sx; sx = 0;
   let bx = sx + 1, by = head - 5, fx = dir, thin = false, split = false, spin = false;
   if (n === 'Power Slam') { by = head - 5 + Math.sin(T * 7); if (wk) { by = head - 9 + wk * 3; } }
   else if (n === 'Tomahawk') { bx = sx - 7; by = head - 10 + Math.sin(T * 5); if (wk) { const a = Math.PI * (1 - wk); bx = sx + Math.cos(a) * 9; by = head - 6 - Math.sin(a) * 8; } }
@@ -3331,23 +3365,23 @@ function dunkPose(D, h, sx, feet) {
   else if (n === 'Windmill') { const a = wk ? -Math.PI / 2 + wk * Math.PI * 2.2 : T * 8; bx = sx + Math.cos(a) * 11; by = head + 6 + Math.sin(a) * 11; }
   else if (n === '360 Spin') { const f = Math.floor(T / (wk ? .04 : .07)) % 4; fx = f < 2 ? 1 : -1; thin = f % 2 === 1; spin = true; const a = T * (wk ? 20 : 11); bx = sx + Math.cos(a) * 7; by = head + 4 + Math.sin(a) * 2; }
   else if (n === 'Between the Legs') { split = true; if (wk) { bx = sx + (1 - wk) * 3; by = feet - 4 - wk * (h.H + 2); } else { bx = sx + Math.sin(T * 9) * 6; by = feet - 5 - Math.max(0, Math.cos(T * 9)) * 6; } }
-  return { bx, by, fx, thin, split, spin };
+  return { bx: S0 + bx * dir, by, fx, thin, split, spin };
 }
 function drawDunk(g, X) {
-  const D = M.dunk, h = M.tm[0].ents[D.i], sx = X(h.x), feet = cpy(h.y, h.z);
+  const D = M.dunk, DT = M.tm[D.k || 0], h = DT.ents[D.i], sx = X(h.x), feet = cpy(h.y, h.z);
   g.fillStyle = 'rgba(6,22,27,.38)'; g.fillRect(-VW, -VH, VW * 3, VH * 3);
   for (const gh of M.fx.ghosts) { g.globalAlpha = Math.max(0, gh.life / gh.max) * .5; drawPl(g, gh.x, gh.y, gh.z, '', '', '', '', 0, { sil: gh.c, H: gh.H, W: gh.W, up: true, split: gh.split, thin: gh.thin, noShadow: true }); }
   g.globalAlpha = 1;
   const P = dunkPose(D, h, sx, feet); D.thin = P.thin;
   if (P.spin) { g.fillStyle = D.col; for (let i = 0; i < 3; i++) { const a = D.T * 14 + i * 2.1; plotE(g, sx + .5, feet - h.H / 2 + .5, 12 + i * 3, 4 + i, a, a + 1.6); } }
   const swing = D.ph === 'hang' ? Math.round(Math.sin(D.pt * 14) * 1.5) : 0;
-  drawPl(g, sx + swing, cpy(h.y), h.z, M.tm[0].c1, M.tm[0].c2, h.skin, h.hair, M.t, { up: true, i: h.i, H: h.H, W: h.W, thin: P.thin, split: P.split, sq: D.sq });
+  drawPl(g, sx + swing, cpy(h.y), h.z, DT.c1, DT.c2, h.skin, h.hair, M.t, { up: true, i: h.i, H: h.H, W: h.W, thin: P.thin, split: P.split, sq: D.sq });
   if (D.ph === 'up' || D.ph === 'qte' || D.ph === 'wind') {
     D.trail.push({ x: P.bx, y: P.by }); if (D.trail.length > 9) D.trail.shift();
     D.trail.forEach((p, i) => { g.globalAlpha = (i + 1) / D.trail.length * .5; g.fillStyle = i > 5 ? '#ffb627' : D.col; g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); });
     g.globalAlpha = 1; drawBall(g, P.bx, P.by);
   }
-  if (D.ph === 'hang' || D.ph === 'drop') { drawHoopFront(g, 0, cpx(M.cam) + (M.rimShake > 0 ? (Math.floor(M.t * 30) % 2 ? 1 : -1) : 0), 1); }
+  if (D.ph === 'hang' || D.ph === 'drop') { drawHoopFront(g, D.k || 0, cpx(M.cam) + (M.rimShake > 0 ? (Math.floor(M.t * 30) % 2 ? 1 : -1) : 0), 1); }
   if (D.ph !== 'qte') return;
   const cx = Math.round(sx), cy = Math.round(feet - h.H - 22), frac = Math.max(0, 1 - D.t / stepDur(D)), R0 = 8, R1 = 34;
   g.fillStyle = 'rgba(92,240,138,.45)'; for (let r = R0; r <= R0 + (R1 - R0) * D.win; r += 2) plotE(g, cx + .5, cy + .5, r, r, 0, Math.PI * 2);
@@ -3369,7 +3403,7 @@ function startFT(k, i, n) {
   A.ents.forEach(e => { if (e === s) { e.x = at(19); e.y = 25; } else { e.x = offSp[j][0]; e.y = offSp[j][1]; j++; } e.tx = e.x; e.ty = e.y; e.moving = false; e.fx = dir; });
   D.ents.forEach((d, q) => { d.x = defSp[q][0]; d.y = defSp[q][1]; d.sx = d.x; d.sy = d.y; d.moving = false; d.fx = dir; });
   M.ball.mode = 'held'; M.ball.k = k; M.ball.i = i; M.pos = k; M.phase = 'ft';
-  M.ft = { k, i, n, pos: R(), dir: 1, state: k === 0 && !M.auto[0] ? 'aim' : 'wait', t: .9, spd: 1.35 + M.q * .08, made: false };
+  M.ft = { k, i, n, pos: R(), dir: 1, state: isHuman(k) ? 'aim' : 'wait', t: .9, spd: 1.35 + M.q * .08, made: false };
   tick(`${s.name} at the line for ${n}.${M.ft.state === 'aim' ? ' Stop the marker in the green.' : ''}`);
 }
 function ftGreen() { return Math.min(.9, .17 + M.tm[M.ft.k].ents[M.ft.i].sht * .014); }
@@ -3399,7 +3433,7 @@ function updFT(dt) {
     }
   } else {
     f.t -= dt;
-    if (f.t <= 0) { const s = M.tm[f.k].ents[f.i]; M.ball.mode = 'held'; f.state = f.k === 0 && !M.auto[0] ? 'aim' : 'wait'; f.t = .7; f.pos = R(); }
+    if (f.t <= 0) { const s = M.tm[f.k].ents[f.i]; M.ball.mode = 'held'; f.state = isHuman(f.k) ? 'aim' : 'wait'; f.t = .7; f.pos = R(); }
   }
 }
 
@@ -3411,7 +3445,7 @@ function tickClock(dt, shot) {
   if (M.clock <= 0) {
     M.clock = 0;
     if (M.demo) M.clock = 9999;
-    else if (M.phase === 'meter') { const h = M.tm[0].ents[M.ball.i]; launch(0, M.ball.i, 'jump', M.meter.t); popup('AT THE HORN', h.x, h.y, 12, '#ffb627', 1); return; }
+    else if (M.phase === 'meter') { const h = M.tm[M.pos].ents[M.ball.i]; launch(M.pos, M.ball.i, 'jump', Math.min(M.meter.t, METER_MAX)); popup('AT THE HORN', h.x, h.y, 12, '#ffb627', 1); return; }
     else if (M.phase !== 'shot') { endPeriod(); return; }
   }
   if (shot && M.sc <= M.clock + .05 && (M.phase === 'live' || M.phase === 'pass' || M.phase === 'meter')) {
@@ -3428,7 +3462,7 @@ function endPeriod() {
   sfx('buzzer'); M.clock = 0; M.meter = null; M.timer = null; M.ball.mode = 'none'; M.ft = null;
   const tied = M.tm[0].score === M.tm[1].score;
   if (M.q >= 4 && !tied) { M.phase = 'final'; showFinal(); return; }
-  const adj = M.q === 2 && !M.demo && !M.tut ? halftimeAdjust() : '';
+  const adj = M.q === 2 && !M.demo && !M.tut && !M.online ? halftimeAdjust() : '';
   banner(M.q >= 4 ? 'OVERTIME' : M.q === 2 ? 'HALFTIME' : `END OF Q${M.q}`, `${M.tm[0].abbr} ${M.tm[0].score} - ${M.tm[1].score} ${M.tm[1].abbr}${adj ? '. ' + adj + '.' : ''}`);
   M.phase = 'dead';
   for (const T of M.tm) for (const e of T.ents) if (!e.hurt) setLegs(e, e.legs + (M.q === 2 ? 15 : 8));
@@ -3440,6 +3474,7 @@ function endPeriod() {
   });
 }
 function showFinal() {
+  if (M.online) { onlineFinal(); return; }
   const w = M.tm[0].score > M.tm[1].score;
   if (w && !M.tut && G && G.phase === 'playoffs' && G.po && G.po.alive.length === 2 && G.po.alive.includes(G.teamId)) { champFinale(); return; }
   $('#ovl').innerHTML = `<div class="bx banner final"><span class="lbl">FINAL</span><b>${M.tm[0].abbr} ${M.tm[0].score} - ${M.tm[1].score} ${M.tm[1].abbr}</b><span>${(() => { const bw = M.bb.filter(b => b.kind === 'winner').pop(); return bw ? `${esc(bw.name)} at the buzzer! ${w ? 'You win!' : 'You lose.'}` : w ? 'You win!' : 'You lose.'; })()}</span><button class="b hi" data-m="done">CONTINUE</button></div>`;
@@ -3487,14 +3522,14 @@ function simToEnd() {
 function update(dt) {
   M.t += dt; M.tickT += dt; if (M.cheer > 0) M.cheer -= dt; M.swish[0] -= dt; M.swish[1] -= dt; if (M.jukeCd > 0) M.jukeCd -= dt;
   for (const p of M.pop) p.t += dt; while (M.pop.length && M.pop[0].t > 1.3) M.pop.shift();
-  for (const T of M.tm) for (const e of T.ents) { if (e.jump > 0) { e.jump -= dt; e.z = Math.max(0, Math.sin(Math.max(0, e.jump) / .45 * Math.PI) * 2.2); } else if (!(M.phase === 'meter' && T.k === 0 && e.i === M.ball.i) && !(M.dunk && T.k === 0 && e.i === M.dunk.i)) e.z = 0; }
+  for (const T of M.tm) for (const e of T.ents) { if (e.jump > 0) { e.jump -= dt; e.z = Math.max(0, Math.sin(Math.max(0, e.jump) / .45 * Math.PI) * 2.2); } else if (!(M.phase === 'meter' && T.k === M.pos && e.i === M.ball.i) && !(M.dunk && T.k === (M.dunk.k || 0) && e.i === M.dunk.i)) e.z = 0; }
   if (M.rimShake > 0) M.rimShake -= dt;
   if (M.timer) { M.timer.t -= dt; if (M.timer.t <= 0) { const f = M.timer.fn; M.timer = null; f(); if (!M || M.dead) return; } }
   const k = M.pos, A = M.tm[k], D = M.tm[1 - k];
   switch (M.phase) {
     case 'live': {
       const h = A.ents[M.ball.i]; M.hold += dt;
-      if (k === 0 && !M.auto[0]) { userHandler(h, dt); if (M.gather) updGather(h, dt); } else aiHandler(h, dt);
+      if (k === 0 && !M.auto[0]) { userHandler(h, dt); if (M.gather) updGather(h, dt); } else if (k === 1 && M.remote1) { remoteHandler(h, dt); if (M.gather) updGather(h, dt); } else aiHandler(h, dt);
       if (M.phase === 'live' && M.ball.mode === 'held') dribTick(h, dt);
       if (M.tut && M.tut.target && dst(h.x, h.y, M.tut.target.x, M.tut.target.y) < 3) { M.tut.target = null; tutEvent('arrive'); }
       if (M.phase !== 'live') break;
@@ -3505,7 +3540,7 @@ function update(dt) {
     case 'meter': {
       const h = A.ents[M.ball.i]; M.meter.t += dt / METER_T; h.z = Math.min(2, M.meter.t * 3);
       offBall(A, dt, M.ball.i); defend(D, A, dt, M.ball.i);
-      if (M.meter.t >= METER_MAX) launch(0, M.ball.i, 'jump', METER_MAX); else tickClock(dt, true);
+      if (M.meter.t >= METER_MAX + (M.pos === 1 && M.remote1 ? .4 : 0)) launch(M.pos, M.ball.i, 'jump', METER_MAX); else tickClock(dt, true);
       break;
     }
     case 'shot': defend(D, A, dt, M.shot ? M.shot.i : 0); offBall(A, dt, M.shot ? M.shot.i : 0); if (flyBall(dt)) shotArrive(); if (M && M.phase === 'shot') { M.clock = Math.max(0, M.clock - dt * clockRate()); } break;
@@ -3548,17 +3583,18 @@ function loop(ts) {
   if (!M || M.dead) return;
   try { drawMatch(); } catch (e) { console.error(e); }
   if (!M.demo) hud();
+  if (M.online) onlineHostTick(dt);
   requestAnimationFrame(loop);
 }
 
 /* ---------- drawing ---------- */
 function hud() {
-  const b = $('#bShoot'), j = $('#bJuke'), mine = userHas() || (M.phase === 'ft' && M.ft && M.ft.k === 0 && M.ft.state === 'aim') || M.phase === 'meter';
-  const lab = mine ? 'SHOOT' : M.ff ? 'FAST: ON' : 'FAST >>';
+  const b = $('#bShoot'), j = $('#bJuke'), mine = userHas() || (M.phase === 'ft' && M.ft && M.ft.k === 0 && M.ft.state === 'aim') || (M.phase === 'meter' && M.pos === 0);
+  const lab = mine ? 'SHOOT' : M.online ? 'DEFENSE' : M.ff ? 'FAST: ON' : 'FAST >>';
   if (M.hud.b !== lab) { M.hud.b = lab; b.textContent = lab; b.classList.toggle('ff', !mine); }
   const jv = mine && M.phase !== 'ft';
   if (M.hud.j !== jv) { M.hud.j = jv; j.style.visibility = jv ? 'visible' : 'hidden'; }
-  const q = M.dunk && M.dunk.ph === 'qte' ? M.dunk.seq[M.dunk.step] : '';
+  const q = M.dunk && M.dunk.ph === 'qte' && !(M.dunk.k || 0) ? M.dunk.seq[M.dunk.step] : '';
   if (M.hud.q !== q) { M.hud.q = q; b.classList.toggle('qte', q === 'S'); j.classList.toggle('qte', q === 'J'); }
 }
 function drawScoreboard(g) {
@@ -3591,7 +3627,7 @@ function drawWorld(g, silOnly) {
   if (!silOnly) g.drawImage(M.court, ox, 0, VW, VH, 0, 0, VW, VH);
   if (M.cheer > 0 && Math.floor(M.t * 10) % 2) g.drawImage(M.court, ox, 0, VW, 33, 0, 1, VW, 33);
   const X = x => cpx(x) - ox, b = M.ball, list = [];
-  for (const T of M.tm) for (const e of T.ents) { if (M.dunk && T.k === 0 && e.i === M.dunk.i) continue; list.push({ y: e.y, f: () => drawEnt(g, e, T, X) }); }
+  for (const T of M.tm) for (const e of T.ents) { if (M.dunk && T.k === (M.dunk.k || 0) && e.i === M.dunk.i) continue; list.push({ y: e.y, f: () => drawEnt(g, e, T, X) }); }
   const shk = M.rimShake > 0 ? (Math.floor(M.t * 30) % 2 ? 1 : -1) : 0;
   list.push({ y: 24.9, f: () => { drawHoopBack(g, 0, ox + shk); drawHoopBack(g, 1, ox); } });
   list.push({ y: 25.1, f: () => { drawHoopFront(g, 0, ox + shk, M.swish[0]); drawHoopFront(g, 1, ox, M.swish[1]); } });
@@ -3603,7 +3639,7 @@ function drawWorld(g, silOnly) {
   else if (!silOnly) M.bprev = null;
   else if (M.btrail && M.btrail.length) list.push({ y: 25, f: () => drawTrail(g, X) });
   list.sort((a, c) => a.y - c.y); for (const it of list) it.f();
-  if (silOnly) { if (M.dunk) { const D = M.dunk, h = M.tm[0].ents[D.i]; drawPl(g, X(h.x), cpy(h.y), h.z, '#000', '#000', '#000', '#000', 0, { up: true, H: h.H, W: h.W }); } return; }
+  if (silOnly) { if (M.dunk) { const D = M.dunk, h = M.tm[D.k || 0].ents[D.i]; drawPl(g, X(h.x), cpy(h.y), h.z, '#000', '#000', '#000', '#000', 0, { up: true, H: h.H, W: h.W }); } return; }
   drawFxWorld(g);
   // names
   const nm = M.demo ? 0 : G.settings.names, labels = [];
@@ -3649,14 +3685,14 @@ function drawHUD(g) {
     if (Math.abs(h.x - HXS[0]) < 32 && (v >= 2 || v <= -1)) txt(g, v >= 2 ? (v === 3 ? 'ELITE ZONE' : 'HOT ZONE') : 'COLD ZONE', X(h.x) + 1, cpy(h.y) + 6, 1, ZONE_COL[String(v)], true, '#081a1f');
   }
   if (M.phase === 'live' && userHas() && M.press > .35 && Math.floor(M.t * 8) % 2) { const h = M.tm[0].ents[b.i]; txt(g, '!', X(h.x) + 1, cpy(h.y) - h.H - 18, 1, '#ff5a6e', true, '#081a1f'); }
-  if (M.phase === 'meter') {
+  if (M.phase === 'meter' && M.pos === 0) {
     const h = M.tm[0].ents[b.i], w = greenW(h.sht, contest(h).c), x = clamp(X(h.x) + 12, 4, VW - 12), y = cpy(h.y) - h.H - 14, H = 30;
     const toY = v => y + H - Math.round(v / METER_MAX * H);
     g.fillStyle = '#081a1f'; g.fillRect(x - 1, y - 1, 8, H + 2); g.fillStyle = '#2c4a50'; g.fillRect(x, y, 6, H);
     g.fillStyle = '#7ee081'; g.fillRect(x, toY(GC + w / 2), 6, Math.max(2, toY(GC - w / 2) - toY(GC + w / 2)));
     g.fillStyle = '#ffffff'; g.fillRect(x - 2, toY(Math.min(M.meter.t, METER_MAX)) - 1, 10, 2);
   }
-  if (M.phase === 'ft' && M.ft && M.ft.state === 'aim') {
+  if (M.phase === 'ft' && M.ft && M.ft.state === 'aim' && M.ft.k === 0) {
     const f = M.ft, W = 120, x = Math.round(VW / 2 - W / 2), y = VH - 40, w = ftGreen();
     g.fillStyle = '#081a1f'; g.fillRect(x - 2, y - 2, W + 4, 12); g.fillStyle = '#2c4a50'; g.fillRect(x, y, W, 8);
     g.fillStyle = '#7ee081'; g.fillRect(Math.round(x + (.5 - w / 2) * W), y, Math.round(w * W), 8);
@@ -3776,6 +3812,7 @@ const coachImg = (w, bg) => `<img class="ico" src="${faceURL(G.coach.face, bg ||
 SCREENS.title = () => `<div class="scr title"><canvas id="tcv" aria-hidden="true"></canvas><div class="veil"></div>
   <div class="in-front"><h1 class="logo">RETRO<span>BALL</span></h1>${typeof DEV_BUILD !== 'undefined' ? '<span class="devtag">DEV BUILD</span>' : ''}<p class="tag">Pixel basketball. Run the offense, run the franchise.</p>
   <button class="b big" data-act="go" data-id="saves">PLAY</button>
+  <button class="b" data-act="olOpen">PLAY ONLINE <span class="hi">NEW</span></button>
   ${storageOK() ? '' : '<p class="hi">Saving is blocked in this browser, so careers will not be kept.</p>'}</div>
   <button class="b sq corner" data-act="full" aria-label="Fullscreen">${ico('full', 9)}</button></div>`;
 AFTER.office = () => { const i = document.getElementById('cf'); if (i) i.focus(); };
@@ -4444,6 +4481,551 @@ function boot(data) {
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => (G ? { slot: G.slot } : {})); } catch (e) { /* not in the viewer */ }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot);
 else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});
+/* ================= PLAY ONLINE (prototype) =================
+   Your franchise's starting five against a friend's, on the full match engine. Each player runs their own offense; defense plays itself.
+   Host-authoritative: the host runs the real game with the guest's inputs driving team 1; the guest draws mirrored snapshots
+   (so both players attack to the right) and predicts its own ball handler.
+   Transports: the Claude artifact room (presence, so every viewer can play) inside claude.ai, PeerJS (WebRTC) anywhere else.
+   Ranked is Elo: a shared leaderboard through the artifact db when it is there, otherwise kept on this device. */
+
+const OLV = 2, OL_Q = 120;
+const VS_KITS = [['#ff8c42', '#12343b'], ['#4fc1ff', '#0b2545'], ['#7ee081', '#14301b'], ['#ff5a6e', '#2b0d14'], ['#c77dff', '#1e0b33'], ['#ffd23f', '#2a2208'], ['#f1f1f1', '#1c1c1c'], ['#1c1c1c', '#f1f1f1']];
+const VS_TIERS = [[0, 'ROOKIE', '#9cc3c1'], [900, 'BRONZE', '#d0894b'], [1050, 'SILVER', '#c9d3dc'], [1200, 'GOLD', '#ffb627'], [1350, 'PLATINUM', '#4fd8ff'], [1500, 'DIAMOND', '#b388ff'], [1650, 'LEGEND', '#ff5a6e']];
+const vsTier = r => VS_TIERS.reduce((a, t) => (r >= t[0] ? t : a), VS_TIERS[0]);
+const vsElo = (r, o, s, gp) => Math.round(r + (gp < 10 ? 40 : 28) * (s - 1 / (1 + Math.pow(10, (o - r) / 400))));
+const vsCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+const oR = (v, d) => { const m = Math.pow(10, d); return Math.round(v * m) / m; };
+const OL = { prof: null, net: null, role: null, opp: null, ranked: true, ui: {}, room: null, lobby: [], inc: null, snaps: [], pend: [], ackIn: 0, ack: 0, n: 0, mine: null };
+
+/* ---------- profile, teams and the ranked store ---------- */
+function olProf() {
+  if (OL.prof) return OL.prof;
+  let p = null; try { p = JSON.parse(localStorage.getItem('rb-online') || 'null'); } catch (e) { p = null; }
+  OL.prof = Object.assign({ handle: 'HOOPER' + (10 + Math.floor(Math.random() * 89)), slot: 0, k: Math.floor(Math.random() * 6), pick: null, r: 1000, w: 0, l: 0, gp: 0, opp: {}, done: '' }, p || {});
+  return OL.prof;
+}
+function olSave() { try { localStorage.setItem('rb-online', JSON.stringify(OL.prof)); } catch (e) { /* storage blocked */ } }
+const olClean = (s, n) => String(s || '').replace(/[^A-Za-z0-9 .'\-]/g, '').slice(0, n || 18);
+function olPlayer(p, i) {
+  const fit = p.lvl ? roleFit(p, i) : 1, r = a => oR(p[a] * fit, 2);
+  return { n: p.name, pos: p.pos, sk: p.skin, hr: p.hair, ht: p.ht || heightFor(p.pos), wt: p.wt || 210, sht: r('sht'), spd: r('spd'), def: r('def'), reb: r('reb'), rs: p.reb + p.spd,
+    z: p.zones || { paint: 0, mid: 0, three: 0 }, st: p.star ? 1 : 0, su: p.sup ? 1 : 0, ds: p.lvl ? dunkOf(p) : 0, dr: p.lvl ? dunkRating(p) : 0, cd: p.lvl && canDunk(p) ? 1 : 0, f: oR(p.form || 0, 2) };
+}
+function olTeamFromSave(s) {
+  const L = LEAGUE_DATA[s.league || 'classic'] || LEAGUE_DATA.classic, t = L.teams[s.teamId], o = (s.tnames && s.tnames[s.teamId]) || {};
+  const ro = (s.roster || []).slice(), five = ro.slice(0, 5);
+  for (let i = 0; i < 5; i++) if (five[i] && five[i].inj > 0) { const sub = ro.slice(5).filter(p => !(p.inj > 0) && !five.includes(p)).sort((a, b) => ovr(b) - ovr(a))[0]; if (sub) five[i] = sub; }
+  return { city: o.city || t[0], name: o.name !== undefined ? o.name : t[1], abbr: o.abbr || t[2], c1: t[3], c2: t[4], scheme: s.scheme || 'man', rec: s.teams && s.teams[s.teamId] ? `${s.teams[s.teamId].w}-${s.teams[s.teamId].l}` : '', pl: five.map(olPlayer) };
+}
+function olPickup() {
+  const P = olProf(); if (P.pick && P.pick.pl && P.pick.pl.length === 5) { Object.assign(P.pick, { city: P.handle, abbr: P.handle.replace(/[^A-Z]/g, '').slice(0, 3) || 'PKP', c1: VS_KITS[P.k][0], c2: VS_KITS[P.k][1] }); return P.pick; }
+  const keep = G; G = { pid: 1 };
+  let pl; try { pl = [0, 1, 2, 3, 4].map(pos => olPlayer(Object.assign(genPlayer(pos, 6.3, ri(22, 30)), { lvl: 3 }), pos)); } finally { G = keep; }
+  P.pick = { city: P.handle, name: '', abbr: P.handle.replace(/[^A-Z]/g, '').slice(0, 3) || 'PKP', c1: VS_KITS[P.k][0], c2: VS_KITS[P.k][1], scheme: 'man', rec: '', pl }; olSave(); return P.pick;
+}
+function olSlots() { if (!OL.ui.slots) { OL.ui.slots = []; for (let i = 1; i <= SLOTS; i++) { const s = readSlot(i); if (s && s.roster && s.roster.length >= 5) { try { OL.ui.slots.push({ i, t: olTeamFromSave(s), yr: s.year }); } catch (e) { /* skip a broken save */ } } } } return OL.ui.slots; }
+function olMyTeam() {
+  const P = olProf(), sl = olSlots(), hit = sl.find(x => x.i === P.slot);
+  return hit ? hit.t : olPickup();
+}
+const olOff = t => t.pl.reduce((a, p) => a + p.sht * .6 + p.spd * .4, 0) / 5, olDef = t => t.pl.reduce((a, p) => a + p.def * .7 + p.spd * .3, 0) / 5;
+/* incoming team data is untrusted: clamp it to what a real save can hold */
+function olSafeTeam(t) {
+  const c = v => clamp(+v || 5, 1, 10.5), z = v => clamp(Math.round(+v || 0), -2, 3);
+  return { city: olClean(t.city, 16) || 'Rival', name: olClean(t.name, 16), abbr: olClean(t.abbr, 3).toUpperCase() || 'OPP', c1: /^#[0-9a-f]{6}$/i.test(t.c1) ? t.c1 : '#ff5a6e', c2: /^#[0-9a-f]{6}$/i.test(t.c2) ? t.c2 : '#2b0d14', scheme: SCHEMES[t.scheme] ? t.scheme : 'man', rec: olClean(t.rec, 7),
+    pl: (Array.isArray(t.pl) ? t.pl : []).slice(0, 5).map(p => ({ n: olClean(p.n, 20) || 'Player', pos: clamp(p.pos | 0, 0, 4), sk: clamp(p.sk | 0, 0, 4), hr: clamp(p.hr | 0, 0, 4), ht: clamp(+p.ht || 78, 66, 90), wt: clamp(+p.wt || 210, 160, 300), sht: c(p.sht), spd: c(p.spd), def: c(p.def), reb: c(p.reb), rs: clamp(+p.rs || 10, 2, 20),
+      z: { paint: z(p.z && p.z.paint), mid: z(p.z && p.z.mid), three: z(p.z && p.z.three) }, st: p.st ? 1 : 0, su: p.su ? 1 : 0, ds: clamp(p.ds | 0, 0, DUNKS.length - 1), dr: clamp(+p.dr || 0, 0, 40), cd: p.cd ? 1 : 0, f: clamp(+p.f || 0, -1, 1) })) };
+}
+const VSDB = {
+  tried: false, db: null, uid: null, shared: false, err: '',
+  async init() {
+    if (this.tried) return; this.tried = true;
+    const C = window.claude; if (!C || !C.use) return;
+    try {
+      const [db, user] = await Promise.all([C.use('db'), C.use('user')]); if (!db || !user) return;
+      const uid = await user.id(); if (!uid) return;
+      this.db = db; this.uid = uid;
+      const d = await db.doc('ranked/' + uid).get();
+      if (d.exists) { const v = d.data(), P = olProf(); Object.assign(P, { r: +v.r || 1000, w: +v.w || 0, l: +v.l || 0, gp: +v.gp || 0 }); if (v.h) P.handle = olClean(v.h, 12).toUpperCase(); olSave(); }
+      this.shared = true;
+    } catch (e) { this.db = null; }
+  },
+  async push() {
+    if (!this.db || !this.uid) return false; const P = olProf(), t = OL.mine || {};
+    try { await this.db.doc('ranked/' + this.uid).set({ h: P.handle, r: P.r, w: P.w, l: P.l, gp: P.gp, tm: olClean(t.city, 16), at: Date.now() }); this.err = ''; return true; }
+    catch (e) { this.err = 'Your rating is saved on this device. To join the shared leaderboard, ask the owner for Contributor access.'; this.shared = false; return false; }
+  },
+  async top() {
+    if (this.db) { try { const q = await this.db.collection('ranked').orderBy('r', 'desc').limit(30).get(); return q.docs.map(d => { const v = d.data() || {}; return { me: d.id === this.uid, h: olClean(v.h, 12) || '?', tm: olClean(v.tm, 16), r: +v.r || 1000, w: +v.w || 0, l: +v.l || 0 }; }); } catch (e) { /* fall through */ } }
+    const P = olProf(), rows = Object.entries(P.opp).map(([h, o]) => ({ h, tm: o.tm || '', r: o.r, w: o.lw || 0, l: o.ww || 0, me: false }));
+    rows.push({ h: P.handle, tm: (OL.mine || olMyTeam()).city, r: P.r, w: P.w, l: P.l, me: true });
+    return rows.sort((a, b) => b.r - a.r);
+  }
+};
+
+/* ---------- building the online match (host) ---------- */
+function olEnt(k, i, d) {
+  const nm = d.n, e = teamEnt(k, i, { name: nm, last: lastName(nm).toUpperCase(), skin: SKIN[d.sk % 5], hair: HAIR[d.hr % 5], ht: d.ht, wt: d.wt, sht: d.sht, spd: d.spd, def: d.def, reb: d.reb, rsum: d.rs, zones: d.z, star: !!d.st, sup: !!d.su, dstyle: d.ds, dunkR: d.dr, canD: !!d.cd, legs: 100 });
+  return initEnt(e, null, d.f);
+}
+function olStubG() { if (!G) G = { olStub: true, pid: 1, settings: { names: 1, sound: true, ff: false, diff: 1, qlen: OL_Q } }; }
+function olTeams(tA, tB) {
+  const [oc1, oc2] = kitColors({ c1: tA.c1 }, { c1: tB.c1, c2: tB.c2 });
+  const T0 = { k: 0, c1: tA.c1, c2: tA.c2, abbr: tA.abbr, name: tShort(tA), hoop: HXS[0], dir: 1, score: 0, ents: tA.pl.map((d, i) => olEnt(0, i, d)) };
+  const T1 = { k: 1, c1: oc1, c2: oc2, abbr: tB.abbr === tA.abbr ? tB.abbr.slice(0, 2) + '2' : tB.abbr, name: tShort(tB), hoop: HXS[1], dir: -1, score: 0, ents: tB.pl.map((d, i) => olEnt(1, i, d)) };
+  T0.scheme = tA.scheme; T1.scheme = tB.scheme; return [T0, T1];
+}
+function olBaseM(home) {
+  return { online: true, demo: false, auto: [false, true], oppId: 0, home: true, q: 1, clock: OL_Q, qlen: OL_Q, sc: 24, phase: 'dead', t: 0, last: 0, timer: null, paused: false, dead: false,
+    pos: 0, ball: { mode: 'none', k: 0, i: 0, x: 47, y: 25, z: 0, vx: 0, vy: 0, vz: 0 }, box: {}, obox: [0, 0, 0, 0, 0], pop: [], in: { x: 0, y: 0 }, keys: new Set(), ptrs: new Map(), joy: null,
+    meter: null, shot: null, ft: null, assist: null, press: 0, hold: 0, juke: 0, jukeCd: 0, jx: 0, jy: 0, cheer: 0, swish: [0, 0], cam: 30, ff: false, ticker: '', tickT: 0,
+    diffShot: 0, oppShot: 0, diffMul: 1, diffSpd: 1, aiPerfect: [.47, .47], court: buildCourt(home), qStart: Math.random() < .5 ? 0 : 1, hud: {}, inb: null, dunk: null, dunks: [], hype: 0, dunkXP: {},
+    recAnn: true, rimShake: 0, fx: fxInit(), hitstop: 0, maxDef: 0, cbAnn: true, zs: {}, strain: {}, hurt: [], subQ: [], bb: [], lastT: 1, adj: null, sfxLog: [], sfxId: 0, popId: 0, ban2: null, btrail: [] };
+}
+function olHostStart() {
+  if (!OL.opp || !OL.opp.tm) return;
+  olStubG(); stopMatch();
+  const tA = OL.mine, tB = olSafeTeam(OL.opp.tm);
+  M = olBaseM(tA); M.mid = Math.random().toString(36).slice(2, 9); M.remote1 = { x: 0, y: 0 };
+  M.tm = olTeams(tA, tB); schemeSetup(M.tm[1], M.tm[0]); schemeSetup(M.tm[0], M.tm[1]);
+  stageEl.innerHTML = matchHTML(); M.cv = $('#cv'); M.g = M.cv.getContext('2d'); bindMatch(); fitCanvas(); olBindOverlay();
+  setHalfCourt(M.qStart); banner('TIP-OFF', `${M.tm[0].abbr} vs ${M.tm[1].abbr}`);
+  M.phase = 'dead'; wait(1.4, () => { banner(''); M.phase = 'live'; });
+  OL.ack = 0; OL.n = 0; OL.result = null; OL.rm = ''; OL.forfeit = false; OL.lastHeard = performance.now(); OL.oppAt = { r: OL.opp.r, gp: OL.opp.gp }; OL.sendT = 0;
+  M.last = performance.now(); if (!OL.hostLoop) { OL.hostLoop = true; requestAnimationFrame(loop); }
+}
+/* the host's per-frame hook from the game loop: snapshots out, silence watch */
+function onlineHostTick(dt) {
+  if (!M || M.guestView) return;
+  if (M.ft && M.ft.k === 1 && M.ft.state === 'aim') { M.ft.aimT = (M.ft.aimT || 0) + dt; if (M.ft.aimT > 7) ftShoot(); }
+  OL.sendT -= dt;
+  if (OL.net && OL.sendT <= 0) { OL.sendT = .05; OL.net.send({ s: olSnap(), po: OL.pong || 0 }); }
+  if (OL.lastHeard && performance.now() - OL.lastHeard > 10000 && M.phase !== 'final' && !OL.result) { OL.opp = Object.assign({}, OL.opp || {}, { gone: true }); olEnd(0, true); }
+}
+function olSnap() {
+  const b = M.ball, D = M.dunk, F = M.ft;
+  return { n: ++OL.n, mid: M.mid, ph: M.phase, q: M.q, c: oR(M.clock, 2), sc: oR(M.sc, 2), po: M.pos, s: [M.tm[0].score, M.tm[1].score],
+    e: M.tm[0].ents.concat(M.tm[1].ents).map(e => [oR(e.x, 2), oR(e.y, 2), oR(e.z || 0, 2), e.fx, e.moving ? 1 : 0, e.up ? 1 : 0, oR(e.frozen || 0, 2), oR(e.jump || 0, 2), e.hot || 0, e.cold || 0]),
+    b: [b.mode, b.k, b.mode === 'pass' ? b.to : b.i, oR(b.x, 2), oR(b.y, 2), oR(b.z || 0, 2)],
+    me: M.meter ? oR(M.meter.t, 3) : -1, jk: M.juke > 0 ? 1 : 0,
+    dk: D ? { k: D.k, i: D.i, s: DUNKS.indexOf(D.st), ph: D.ph, t: oR(D.t, 3), T: oR(D.T, 3), pt: oR(D.pt, 3), sq: D.seq.join(''), st: D.step, w: oR(D.win, 3), pf: D.perf } : null,
+    ft: F ? { k: F.k, i: F.i, n: F.n, p: oR(F.pos, 3), s: F.state, d: F.dir, v: oR(F.spd, 3) } : null,
+    sw: [oR(M.swish[0], 2), oR(M.swish[1], 2)], rs: oR(M.rimShake || 0, 2), ch: oR(M.cheer || 0, 2), tk: String(M.ticker || '').slice(0, 60),
+    pp: M.pop.filter(p => p.t < .6).map(p => [p.id, p.s, oR(p.x, 1), oR(p.y, 1), p.z, p.c, p.sc]), bn: M.ban2, fb: M.fx.ban ? [M.fx.ban.s, M.fx.ban.sub || '', M.fx.ban.c] : null,
+    sf: M.sfxLog.filter(x => M.t - x[0] < 1.2).map(x => [x[2], x[1]]), ak: OL.ack, fin: M.phase === 'final' ? 1 : 0 };
+}
+/* guest inputs arrive in the guest's mirrored frame */
+function olHostInput(i) {
+  if (!M || !M.online || M.guestView || M.dead) return;
+  OL.lastHeard = performance.now();
+  M.remote1.x = -clamp(+i.x || 0, -1, 1); M.remote1.y = clamp(+i.y || 0, -1, 1);
+  for (const a of i.a || []) {
+    if (!(a[0] > OL.ack)) continue; OL.ack = a[0];
+    const k = a[1];
+    if (k === 'sd') { if (M.phase === 'ft' && M.ft && M.ft.k === 1 && M.ft.state === 'aim') { M.ft.pos = clamp(+a[2] || 0, 0, 1); ftShoot(); } else shootDown(1); }
+    else if (k === 'su') shootUp(1, clamp((+a[2] || 0) / 1000 / METER_T, 0, METER_MAX));
+    else if (k === 'q') { if (M.dunk && M.dunk.k === 1) qteInput(a[2] === 'J' ? 'J' : 'S', clamp(+a[3] || 0, 0, 1)); }
+    else if (k === 'j') { if (M.phase === 'live' && M.pos === 1 && M.ball.mode === 'held' && M.jukeCd <= 0) { const h = M.tm[1].ents[M.ball.i]; let x = -(+a[2] || 0), y = +a[3] || 0; if (Math.hypot(x, y) < .2) { x = HXS[1] - h.x; y = HY - h.y; } doJuke(h, x, y); } }
+    else if (k === 'p') passTo(1, clamp(a[2] | 0, 0, 4));
+  }
+  if (i.pi) OL.pong = i.pi;
+}
+
+/* ---------- transports ---------- */
+async function vsRoom() {
+  if (OL.room !== null && OL.room !== undefined) return OL.room;
+  const C = window.claude; OL.room = false;
+  if (C && C.use) { try { OL.room = (await C.use('room')) || false; } catch (e) { OL.room = false; } }
+  return OL.room;
+}
+function olLobbyPresence() { if (OL.room) { const P = olProf(), t = OL.mine || olMyTeam(); OL.room.presence({ app: 'rb5v5', nm: P.handle, r: P.r, tm: olClean(t.city + (t.name ? ' ' + t.name : ''), 26), c1: t.c1, st: OL.net ? 'busy' : 'open', ch: OL.ui.ch || null }).catch(() => {}); } }
+async function olLobbyStart() {
+  const R = await vsRoom(); if (!R || OL.lobbyOff) return;
+  olLobbyPresence();
+  OL.lobbyOff = R.onPeers(ch => {
+    const me = ch.peers.find(p => p.sameTab); OL.myPeer = me ? me.peer : OL.myPeer;
+    OL.lobby = ch.peers.filter(p => !p.sameTab && p.presence && p.presence.app === 'rb5v5');
+    const inc = OL.lobby.find(p => p.presence.ch && p.presence.ch.to === OL.myPeer);
+    OL.inc = inc && !OL.net ? { nm: olClean(inc.presence.nm, 12) || 'Someone', tm: olClean(inc.presence.tm, 26), code: olClean(inc.presence.ch.code, 4).toUpperCase(), rk: !!inc.presence.ch.rk } : null;
+    const key = JSON.stringify([OL.lobby.map(p => [p.peer, p.presence.nm, p.presence.r, p.presence.st, p.presence.tm]), OL.inc]);
+    if (key !== OL.lobbyKey) { OL.lobbyKey = key; if (SCR === 'ollobby' && !M) rr(); }
+  });
+}
+async function olRoomNet(code, role) {
+  const R = await vsRoom(), room = await R.join('rb5-' + code.toLowerCase());
+  const net = { kind: 'room', room, opp: null, send(o) { room.presence(o).catch(() => {}); }, close() { try { if (this.off) this.off(); } catch (e) { /* gone */ } room.leave().catch(() => {}); } };
+  net.off = room.onPeers(ch => {
+    const others = ch.peers.filter(p => !p.sameTab && p.presence && p.presence.hi && p.presence.hi.role && p.presence.hi.role !== role);
+    if (net.opp && ch.left.some(p => p.peer === net.opp)) { net.opp = null; olOppLeft(); }
+    const o = others.find(p => p.peer === net.opp) || others[0]; if (!o) return;
+    net.opp = o.peer; olRecv(o.presence);
+  });
+  return net;
+}
+function vsLoadPeerJS() {
+  if (window.Peer || (window.peerjs && window.peerjs.Peer)) return Promise.resolve();
+  const urls = [window.RB_PEERJS_URL, 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'].filter(Boolean);
+  return urls.reduce((p, u) => p.catch(() => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); })), Promise.reject()).then(() => {});
+}
+async function olPeerNet(code, role) {
+  await vsLoadPeerJS();
+  const PeerC = window.Peer || window.peerjs.Peer, opts = Object.assign({ debug: 0 }, window.RB_PEER_OPTS || {}), id = 'retroball-5v5-' + code.toLowerCase();
+  const peer = role === 'host' ? new PeerC(id, opts) : new PeerC(undefined, opts);
+  const net = { kind: 'peer', peer, conn: null, send(o) { if (this.conn && this.conn.open) { try { this.conn.send(o); } catch (e) { /* closed */ } } }, close() { try { peer.destroy(); } catch (e) { /* gone */ } } };
+  const wire = c => {
+    net.conn = c;
+    c.on('open', () => { net.send({ hi: olHello() }); });
+    c.on('data', d => { if (d && typeof d === 'object') olRecv(d); });
+    c.on('close', () => { if (net.conn === c) { net.conn = null; olOppLeft(); } });
+  };
+  await new Promise((ok, no) => {
+    peer.on('open', () => { if (role === 'guest') wire(peer.connect(id, { reliable: false, serialization: 'json' })); ok(); });
+    peer.on('error', e => { const t = e && e.type; if (t === 'peer-unavailable') olFail('No room with that code. Check the letters and try again.'); else if (t === 'unavailable-id') olFail('That room code is busy. Make a new room.'); else olFail('Could not reach the matchmaking server (' + (t || 'network') + ').'); no(e); });
+  });
+  if (role === 'host') peer.on('connection', c => { if (net.conn && net.conn.open) { c.close(); return; } wire(c); });
+  return net;
+}
+function olHello() { const P = olProf(); return { v: OLV, role: OL.role, nm: P.handle, r: P.r, gp: P.gp, tm: OL.mine, rk: OL.role === 'host' ? OL.ranked : undefined, rm: OL.rm || '' }; }
+function olFail(msg) { OL.ui.err = msg; if (OL.net) { OL.net.close(); OL.net = null; } if (!M && SCR.startsWith('ol')) rr(); }
+async function olConnect(code, role) {
+  OL.ui.err = ''; OL.role = role; OL.opp = null; OL.snaps = []; OL.ack = 0; OL.ackIn = 0; OL.pend = []; OL.rm = ''; OL.ui.code = code; OL.result = null; OL.mine = olMyTeam();
+  if (SCR !== 'olwait') go('olwait'); else rr();
+  try {
+    OL.net = (await vsRoom()) ? await olRoomNet(code, role) : await olPeerNet(code, role);
+    olLobbyPresence(); OL.net.send({ hi: olHello() });
+    clearInterval(OL.hiT); OL.hiT = setInterval(() => { if (OL.net && OL.net.kind === 'peer' && !OL.opp) OL.net.send({ hi: olHello() }); }, 1500);
+    if (role === 'guest') setTimeout(() => { if (OL.role === 'guest' && !OL.opp && OL.ui.code === code && OL.net) olFail('Nobody is in room ' + code + '. Check the code with your friend.'); }, 12000);
+  } catch (e) { if (!OL.ui.err) olFail('Could not open the room. ' + (e && e.code === 'not_permitted' ? 'This viewer cannot join game rooms here.' : 'Try again.')); }
+}
+function olRecv(m) {
+  if (!m) return;
+  if (m.hi && m.hi.v === OLV && m.hi.role !== OL.role) {
+    const first = !OL.opp;
+    OL.opp = Object.assign({}, m.hi, { nm: olClean(m.hi.nm, 12).toUpperCase() || 'RIVAL', r: clamp(+m.hi.r || 1000, 100, 4000), gp: +m.hi.gp || 0, tm: m.hi.tm ? olSafeTeam(m.hi.tm) : null, gone: false });
+    if (OL.role === 'guest' && m.hi.rk !== undefined) OL.ranked = !!m.hi.rk;
+    if (OL.role === 'host' && OL.result && m.hi.rm && m.hi.rm === OL.result.mid && OL.rm === OL.result.mid) olRematch();
+    if (OL.result && M) olShowFinal();
+    if (first && !M) rr();
+  }
+  if (m.s && OL.role === 'guest') {
+    const L = OL.snaps, last = L[L.length - 1]; if (last && m.s.n <= last.n && m.s.mid === last.s.mid) return;
+    if (last && m.s.mid !== last.s.mid) OL.snaps = [];
+    OL.snaps.push({ n: m.s.n, at: performance.now(), s: m.s }); if (OL.snaps.length > 30) OL.snaps.shift();
+    OL.lastHeard = performance.now();
+    OL.pend = OL.pend.filter(a => a[0] > (m.s.ak || 0));
+    if (!M || M.mid !== m.s.mid) olGuestStart(m.s.mid);
+  }
+  if (m.i && OL.role === 'host') olHostInput(m.i);
+  if (m.po && OL.role === 'guest' && m.po !== OL.lastPo) { OL.lastPo = m.po; OL.ping = Math.round(performance.now() - m.po); }
+}
+function olOppLeft() {
+  if (!OL.opp) return;
+  OL.opp = Object.assign({}, OL.opp, { gone: true });
+  if (M && M.online && !OL.result) olEnd(OL.role === 'guest' ? 1 : 0, true);
+  else if (M && M.online) olShowFinal();
+  else if (!M && SCR.startsWith('ol')) rr();
+}
+function olLeave() {
+  clearInterval(OL.hiT);
+  if (M && M.online) { cancelAnimationFrame(OL.raf); M.dead = true; M = null; }
+  OL.hostLoop = false;
+  if (G && G.olStub) G = null;
+  if (OL.net) { OL.net.close(); OL.net = null; }
+  OL.opp = null; OL.role = null; OL.result = null; OL.snaps = []; OL.ui.ch = null; olLobbyPresence();
+}
+
+/* ---------- the guest's view: the host's game, mirrored so the guest attacks right ---------- */
+const OLI = { x: 0, y: 0, keys: new Set(), hold: false, t0: 0, joy: null, ptrs: new Map() };
+const olMirror = x => CL - x;
+function olGuestStart(mid) {
+  if (!OL.opp || !OL.opp.tm) return;
+  olStubG(); cancelAnimationFrame(OL.raf); if (M && M.online) M.dead = true;
+  const tH = OL.opp.tm, tMe = OL.mine, [T0h, T1h] = olTeams(tH, tMe);
+  // in the guest's frame the guest is team 0, attacking the right hoop
+  const T0 = Object.assign({}, T1h, { k: 0, hoop: HXS[0], dir: 1, ents: T1h.ents.map((e, i) => Object.assign(e, { k: 0, i })) });
+  const T1 = Object.assign({}, T0h, { k: 1, hoop: HXS[1], dir: -1, ents: T0h.ents.map((e, i) => Object.assign(e, { k: 1, i })) });
+  M = olBaseM(tH); M.guestView = true; M.mid = mid; M.tm = [T0, T1]; M.phase = 'dead';
+  stageEl.innerHTML = matchHTML(); M.cv = $('#cv'); M.g = M.cv.getContext('2d'); fitCanvas(); olBindGuest(); olBindOverlay();
+  OL.result = null; OL.rm = ''; OL.forfeit = false; OL.oppAt = { r: OL.opp.r, gp: OL.opp.gp }; OL.seenPop = new Set(); OL.seenSfx = new Set(); OL.pred = null; OL.ftL = null; OL.bkey = ''; OL.fkey = ''; OL.lastDk = null; OL.sendT = 0; OL.finT = 0;
+  OL.view = { last: performance.now() }; OL.raf = requestAnimationFrame(olGuestFrame);
+}
+function olGuestSend(force) {
+  if (!OL.net || OL.role !== 'guest') return;
+  OL.net.send({ i: { x: oR(OLI.x, 2), y: oR(OLI.y, 2), a: OL.pend, pi: Math.round(performance.now()) } });
+}
+function olAct(...a) { OL.pend.push([++OL.ackIn, ...a]); if (OL.pend.length > 12) OL.pend.shift(); olGuestSend(true); }
+const olMyBall = () => M && M.guestView && M.ball.mode === 'held' && M.ball.k === 0 && M.pos === 0;
+function olGDown() {
+  if (!M || !M.guestView || OLI.hold) return;
+  const D = M.dunk;
+  if (D && D.k === 0 && D.ph === 'qte') { olAct('q', 'S', oR(Math.max(0, 1 - D.t / stepDur(D)), 3)); return; }
+  if (M.ft && M.ft.k === 0 && M.ft.state === 'aim' && OL.ftL && !OL.ftL.sent) { OL.ftL.sent = true; olAct('sd', oR(OL.ftL.pos, 3)); return; }
+  OLI.hold = true; OLI.t0 = performance.now(); olAct('sd', 0);
+}
+function olGUp() { if (!OLI.hold) return; OLI.hold = false; olAct('su', Math.round(performance.now() - OLI.t0)); }
+function olGJuke() {
+  if (!M || !M.guestView) return; const D = M.dunk;
+  if (D && D.k === 0 && D.ph === 'qte') { olAct('q', 'J', oR(Math.max(0, 1 - D.t / stepDur(D)), 3)); return; }
+  if (olMyBall()) olAct('j', oR(OLI.x, 2), oR(OLI.y, 2));
+}
+function olReadKeys() {
+  if (OLI.joy !== null) return; const k = OLI.keys;
+  OLI.x = ((k.has('ArrowRight') || k.has('d')) ? 1 : 0) - ((k.has('ArrowLeft') || k.has('a')) ? 1 : 0);
+  OLI.y = ((k.has('ArrowDown') || k.has('s')) ? 1 : 0) - ((k.has('ArrowUp') || k.has('w')) ? 1 : 0);
+}
+function olKey(e, down) {
+  if (!M || !M.guestView || M.dead) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) e.preventDefault();
+  if (k === ' ') { if (down) { if (!e.repeat) { audioInit(); olGDown(); } } else olGUp(); return; }
+  if (k === 'Shift' || k === 'x' || k === 'j') { if (down && !e.repeat) olGJuke(); return; }
+  if (down && k >= '1' && k <= '5') { if (olMyBall()) olAct('p', +k - 1); return; }
+  if (k === 'Escape' || k === 'p') { if (down) onlineMenu(); return; }
+  if (down) OLI.keys.add(k); else OLI.keys.delete(k);
+  olReadKeys();
+}
+window.addEventListener('keydown', e => olKey(e, true));
+window.addEventListener('keyup', e => olKey(e, false));
+window.addEventListener('blur', () => { OLI.keys.clear(); OLI.x = OLI.y = 0; if (OLI.hold) olGUp(); });
+function olBindGuest() {
+  const cv = M.cv, toV = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * VW, y: (e.clientY - r.top) / r.height * VH }; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ok */ } const v = toV(e); M.ptrs.set(e.pointerId, { sx: e.clientX, sy: e.clientY, vx: v.x, vy: v.y, t: performance.now(), moved: false }); });
+  cv.addEventListener('pointermove', e => {
+    const p = M && M.ptrs.get(e.pointerId); if (!p) return; const v = toV(e), dx = v.x - p.vx, dy = v.y - p.vy;
+    if (!p.moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) { p.moved = true; if (OLI.joy === null) { OLI.joy = e.pointerId; M.joy = e.pointerId; } }
+    if (OLI.joy === e.pointerId) { const m = Math.hypot(dx, dy), k = m > 16 ? 1 / m : 1 / 16; OLI.x = dx * k; OLI.y = dy * k; M.in.x = OLI.x; M.in.y = OLI.y; p.cx = v.x; p.cy = v.y; }
+  });
+  const up = e => {
+    if (!M) return; const p = M.ptrs.get(e.pointerId); if (!p) return; M.ptrs.delete(e.pointerId);
+    if (OLI.joy === e.pointerId) { OLI.joy = null; M.joy = null; OLI.x = OLI.y = 0; M.in.x = M.in.y = 0; }
+    if (!p.moved && performance.now() - p.t < 450 && olMyBall()) {
+      const ox = cpx(M.cam); let best = -1, bd = 16;
+      M.tm[0].ents.forEach((e2, i) => { if (i === M.ball.i) return; const d = dst(p.vx, p.vy, cpx(e2.x) - ox, cpy(e2.y, e2.z) - e2.H / 2); if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) olAct('p', best);
+    }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const bs = $('#bShoot');
+  bs.addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); try { bs.setPointerCapture(e.pointerId); } catch (er) { /* ok */ } bs.classList.add('on'); olGDown(); });
+  const su = e => { e.preventDefault(); bs.classList.remove('on'); olGUp(); };
+  bs.addEventListener('pointerup', su); bs.addEventListener('pointercancel', su);
+  $('#bJuke').addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); olGJuke(); });
+  $('#bPause').addEventListener('click', () => { audioInit(); onlineMenu(); });
+}
+const olSwapC = c => (c === '#ffb627' ? '#ff5a6e' : c === '#7ee081' ? '#ff5a6e' : c === '#ff5a6e' ? '#ffb627' : c);
+const olSwapS = n => (n === 'swish' ? 'opp' : n === 'opp' ? 'swish' : n);
+function olGuestFrame(ts) {
+  if (!M || !M.guestView || M.dead) return;
+  const V = OL.view, dt = Math.min(.05, Math.max(0, (ts - V.last) / 1000)); V.last = ts;
+  olReadKeys(); M.in.x = OLI.x; M.in.y = OLI.y;
+  OL.sendT -= dt; if (OL.sendT <= 0) { OL.sendT = .05; olGuestSend(); }
+  const L = OL.snaps;
+  if (L.length && !(OL.result && OL.result.forfeit)) olGuestApply(dt);
+  M.t += dt; fxUpdate(dt);
+  for (const p of M.pop) p.t += dt; while (M.pop.length && M.pop[0].t > 1.3) M.pop.shift();
+  try { drawMatch(); } catch (e) { console.error(e); }
+  olGuestHud();
+  if (OL.ping) txt(M.g, OL.ping + ' MS', VW - 6 - txtW(OL.ping + ' MS', 1), 26, 1, '#9cc3c1', false, '#081a1f');
+  if (OL.lastHeard && performance.now() - OL.lastHeard > 10000 && !OL.result) { OL.opp = Object.assign({}, OL.opp || {}, { gone: true }); olEnd(1, true); }
+  OL.raf = requestAnimationFrame(olGuestFrame);
+}
+function olGuestApply(dt) {
+  const L = OL.snaps, now = performance.now() - 110, B0 = L[L.length - 1];
+  let a = L[0], b = B0; for (let i = 0; i < L.length - 1; i++) if (L[i].at <= now && L[i + 1].at >= now) { a = L[i]; b = L[i + 1]; break; }
+  const u = b.at === a.at ? 1 : clamp((now - a.at) / (b.at - a.at), 0, 1), A = a.s, S = b.s, lp = (x, y) => x + (y - x) * u;
+  // players: host team 0 -> our team 1 and the other way round, x mirrored
+  for (let j = 0; j < 10; j++) {
+    const k = j < 5 ? 1 : 0, e = M.tm[k].ents[j % 5], p = S.e[j], q = A.e[j];
+    e.x = olMirror(lp(q[0], p[0])); e.y = lp(q[1], p[1]); e.z = lp(q[2], p[2]); e.fx = -p[3]; e.moving = !!p[4]; e.up = !!p[5]; e.frozen = p[6]; e.jump = p[7]; e.hot = p[8]; e.cold = p[9];
+  }
+  const sb = S.b, ab = A.b;
+  M.ball.mode = sb[0]; M.ball.k = 1 - sb[1]; M.ball.i = sb[2];
+  const same = ab[0] === sb[0]; M.ball.x = olMirror(same ? lp(ab[3], sb[3]) : sb[3]); M.ball.y = same ? lp(ab[4], sb[4]) : sb[4]; M.ball.z = same ? lp(ab[5], sb[5]) : sb[5];
+  if (sb[0] === 'pass') M.ball.to = sb[2];
+  M.pos = 1 - S.po; M.q = S.q; M.clock = S.c; M.sc = S.sc; M.tm[0].score = S.s[1]; M.tm[1].score = S.s[0]; M.ticker = S.tk;
+  M.swish = [S.sw[1], S.sw[0]]; M.rimShake = S.rs; M.cheer = S.ch;
+  M.phase = S.ph; M.meter = S.me >= 0 ? { t: S.me } : null; M.gather = null;
+  // my own ball handler: predicted from local input so moving feels immediate
+  const mine = olMyBall() && S.ph === 'live' && !S.jk;
+  if (mine) {
+    const h = M.tm[0].ents[M.ball.i], N = B0.s.e[5 + M.ball.i], nx = olMirror(N[0]), ny = N[1];
+    if (!OL.pred || OL.pred.i !== M.ball.i) OL.pred = { i: M.ball.i, x: h.x, y: h.y };
+    if (!OLI.hold) {
+      const m = Math.max(1, Math.hypot(OLI.x, OLI.y)), sp = 13.6 + h.spd * .85 - (h.wt - 215) * .012;
+      OL.pred.x = clamp(OL.pred.x + OLI.x / m * sp * dt, .6, CL - .6); OL.pred.y = clamp(OL.pred.y + OLI.y / m * sp * dt, .8, CWD - .4);
+    }
+    const ex = nx - OL.pred.x, ey = ny - OL.pred.y; if (Math.hypot(ex, ey) > 7) { OL.pred.x = nx; OL.pred.y = ny; } else { const kk = Math.min(1, dt * (Math.hypot(OLI.x, OLI.y) > .1 ? 2.2 : 6)); OL.pred.x += ex * kk; OL.pred.y += ey * kk; }
+    h.x = OL.pred.x; h.y = OL.pred.y; if (Math.abs(OLI.x) > .15) h.fx = OLI.x > 0 ? 1 : -1; h.moving = h.moving || Math.hypot(OLI.x, OLI.y) > .15;
+    M.ball.x = h.x; M.ball.y = h.y;
+  } else OL.pred = null;
+  // my jumper meter and dunk gather run locally from the button
+  if (OLI.hold && olMyBall() && S.ph === 'live') {
+    const h = M.tm[0].ents[M.ball.i], d = dst(h.x, h.y, HXS[0], HY), held = (performance.now() - OLI.t0) / 1000;
+    if (d < DUNK_R && h.canD) { if (held < HOLD_T) M.gather = { t: held }; }
+    else if (d >= 6.25) { M.phase = 'meter'; M.meter = { t: held / METER_T }; }
+  }
+  if (S.ph === 'meter' && M.pos === 0 && OLI.hold) M.meter = { t: (performance.now() - OLI.t0) / 1000 / METER_T };
+  if (M.phase === 'live' && M.ball.mode === 'held') dribTick(M.tm[M.ball.k].ents[M.ball.i], dt);
+  // dunks: rebuild from the newest snapshot, advance its clock locally for the timing ring
+  const dk = B0.s.dk;
+  if (dk) {
+    const k = 1 - dk.k, key = B0.s.mid + ':' + dk.k + ':' + dk.i + ':' + dk.sq, age = (performance.now() - B0.at) / 1000;
+    if (!M.dunk || OL.lastDk !== key) { OL.lastDk = key; M.dunk = { k, i: dk.i, st: DUNKS[dk.s] || DUNKS[0], col: DUNK_COL[(DUNKS[dk.s] || DUNKS[0]).n] || '#ffffff', seq: dk.sq.split(''), trail: [], gT: 0, sq: 0, perf: dk.pf }; }
+    const D = M.dunk, prev = D.ph; Object.assign(D, { ph: dk.ph, step: dk.st, win: dk.w, perf: dk.pf, T: dk.T + age, pt: dk.pt + age, t: dk.ph === 'qte' ? dk.t + age : dk.t });
+    const h = M.tm[k].ents[D.i]; D.gT -= dt;
+    if (D.ph !== 'hang' && D.ph !== 'drop' && D.gT <= 0) { D.gT = .045; M.fx.ghosts.push({ x: cpx(h.x) - cpx(M.cam), y: cpy(h.y), z: h.z, H: h.H, W: h.W, c: M.tm[k].c1, life: .26, max: .26 }); }
+    if (D.ph === 'hang' && prev !== 'hang') impactFx(cpx(HXS[k]) - cpx(M.cam), cpy(HY, 10), D.col, D.st.hype + (D.perf === D.seq.length ? 1 : 0), true);
+  } else M.dunk = null;
+  // free throws: my marker runs here, so I stop it where I see it
+  const ft = S.ft;
+  if (ft) {
+    const k = 1 - ft.k, key = S.mid + ':' + ft.k + ':' + ft.i + ':' + ft.n + ':' + ft.s;
+    if (k === 0 && ft.s === 'aim') {
+      if (!OL.ftL || OL.ftL.key !== key) OL.ftL = { key, pos: ft.p, dir: ft.d, spd: ft.v, sent: false };
+      const F = OL.ftL; if (!F.sent) { F.pos += F.dir * F.spd * dt; if (F.pos > 1) { F.pos = 1; F.dir = -1; } if (F.pos < 0) { F.pos = 0; F.dir = 1; } }
+      M.ft = { k, i: ft.i, n: ft.n, pos: F.pos, dir: F.dir, spd: F.spd, state: F.sent ? 'wait' : 'aim' };
+    } else M.ft = { k, i: ft.i, n: ft.n, pos: ft.p, dir: ft.d, spd: ft.v, state: ft.s };
+  } else M.ft = null;
+  // the ball trail, as the game keeps it
+  const bt = M.btrail, fly = M.ball.mode === 'shot' || M.ball.mode === 'pass' || M.ball.mode === 'loose';
+  if (fly) { const l = bt[bt.length - 1]; if (!l || Math.hypot(M.ball.x - l.x, M.ball.y - l.y, (M.ball.z - l.z) * 1.2) > .7) { bt.push({ x: M.ball.x, y: M.ball.y, z: M.ball.z }); if (bt.length > 5) bt.shift(); } } else if (bt.length) bt.shift();
+  M.shot = M.ball.mode === 'shot' ? { k: M.ball.k, i: M.ball.i } : null;
+  M.cam += (camTarget() - M.cam) * Math.min(1, dt * 3.2);
+  // popups, sounds, banners
+  for (const p of S.pp || []) if (!OL.seenPop.has(p[0])) { OL.seenPop.add(p[0]); M.pop.push({ s: p[1], x: olMirror(p[2]), y: p[3], z: p[4], t: 0, c: olSwapC(p[5]), sc: p[6] }); }
+  for (const f of S.sf || []) if (!OL.seenSfx.has(f[0])) { OL.seenSfx.add(f[0]); sfx(olSwapS(f[1])); }
+  const bk = JSON.stringify(S.bn || null); if (bk !== OL.bkey) { OL.bkey = bk; banner(S.bn ? S.bn.s : '', S.bn ? S.bn.sub : ''); }
+  const fk = JSON.stringify(S.fb || null); if (fk !== OL.fkey) { OL.fkey = fk; if (S.fb) M.fx.ban = { s: S.fb[0], sub: S.fb[1], c: olSwapC(S.fb[2]), t: 0 }; }
+  if (S.fin && !OL.result && !OL.finT) { OL.finT = 1; const sc = [S.s[0], S.s[1]]; setTimeout(() => { if (M && M.guestView && !OL.result) olEnd(sc[0] > sc[1] ? 0 : 1, false, sc); }, 900); }
+}
+function olGuestHud() {
+  const b = $('#bShoot'), j = $('#bJuke'); if (!b) return;
+  const mine = olMyBall() || (M.ft && M.ft.k === 0 && M.ft.state === 'aim') || (M.dunk && M.dunk.k === 0), lab = mine ? 'SHOOT' : 'DEFENSE';
+  if (M.hud.b !== lab) { M.hud.b = lab; b.textContent = lab; b.classList.toggle('ff', !mine); }
+  const jv = (olMyBall() && M.phase !== 'ft') || (M.dunk && M.dunk.k === 0);
+  if (M.hud.j !== jv) { M.hud.j = jv; j.style.visibility = jv ? 'visible' : 'hidden'; }
+  const q = M.dunk && M.dunk.k === 0 && M.dunk.ph === 'qte' ? M.dunk.seq[M.dunk.step] : '';
+  if (M.hud.q !== q) { M.hud.q = q; b.classList.toggle('qte', q === 'S'); j.classList.toggle('qte', q === 'J'); }
+}
+
+/* ---------- menus, the final whistle, ratings ---------- */
+function olBindOverlay() { const o = $('#pov'); if (o) o.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (!b) return; sfx('ui'); olOv(b.dataset.o); }); }
+function onlineMenu() {
+  const o = $('#pov'); if (!o || OL.result) return;
+  o.hidden = false; o.innerHTML = `<div class="bx pbox"><span class="lbl">ONLINE GAME</span><p>${OL.ranked ? 'Leaving a ranked game counts as a loss.' : 'Your opponent will be told you left.'} The game keeps running while this is open.</p>
+    <ul class="how"><li><b>Move</b> Drag or WASD. <b>Pass</b> Tap a teammate or 1 to 5.</li><li><b>Shoot</b> Hold SHOOT, let go in the green. <b>Juke</b> Shift.</li><li><b>Rim</b> Tap to lay it up, hold to dunk. Defense plays itself.</li></ul>
+    <div class="row"><button class="b warn" data-o="leave">LEAVE GAME</button><span class="sp"></span><button class="b hi" data-o="stay">KEEP PLAYING</button></div></div>`;
+}
+function olOv(a) {
+  const o = $('#pov');
+  if (a === 'stay') { o.hidden = true; return; }
+  if (a === 'leave') { if (!OL.result && OL.ranked && OL.opp && !OL.opp.gone) olRate(false, M ? M.mid : 'x'); olLeave(); go('ollobby'); return; }
+  if (a === 'again') { OL.rm = OL.result ? OL.result.mid : ''; if (OL.net) OL.net.send({ hi: olHello() }); if (OL.role === 'host' && OL.opp && OL.opp.rm === OL.rm) olRematch(); else olShowFinal(); }
+}
+function onlineFinal() { if (OL.result) return; const s = [M.tm[0].score, M.tm[1].score]; setTimeout(() => { if (M && M.online && !OL.result) olEnd(s[0] > s[1] ? 0 : 1, false, s); }, 900); }
+function olEnd(winnerIdx, forfeit, sc) {
+  if (OL.result || !M) return;
+  const li = OL.role === 'guest' ? 1 : 0, won = winnerIdx === li;
+  const s = sc || (M.guestView ? [M.tm[1].score, M.tm[0].score] : [M.tm[0].score, M.tm[1].score]);
+  OL.result = { w: winnerIdx, sc: s, mid: M.mid, forfeit: !!forfeit };
+  if (!M.guestView && M.phase !== 'final') { M.phase = 'final'; M.timer = null; }
+  olRate(won, M.mid); sfx(won ? 'fanfare' : 'opp'); olShowFinal();
+}
+function olRate(won, mid) {
+  if (!OL.ranked || !OL.opp) return null;
+  const key = (mid || 'x') + OL.role, P = olProf(); if (P.done === key) return OL.delta;
+  const oa = OL.oppAt || { r: OL.opp.r, gp: OL.opp.gp }, before = P.r, after = vsElo(P.r, oa.r, won ? 1 : 0, P.gp);
+  P.r = after; P.gp++; if (won) P.w++; else P.l++; P.done = key;
+  const o = P.opp[OL.opp.nm] || { r: oa.r, ww: 0, lw: 0 }; o.r = vsElo(oa.r, before, won ? 0 : 1, oa.gp); o.tm = OL.opp.tm ? OL.opp.tm.city : ''; if (won) o.ww++; else o.lw++; P.opp[OL.opp.nm] = o;
+  olSave(); VSDB.push().then(() => { if (M && OL.result) olShowFinal(); });
+  OL.delta = { before, after }; return OL.delta;
+}
+function olShowFinal() {
+  const o = $('#pov'), R = OL.result; if (!o || !R) return;
+  const li = OL.role === 'guest' ? 1 : 0, won = R.w === li, d = OL.delta, P = olProf(), t = vsTier(P.r), op = OL.opp || { nm: 'RIVAL' };
+  const waiting = OL.rm && OL.rm === R.mid && !(OL.opp && OL.opp.rm === OL.rm), gone = OL.opp && OL.opp.gone, me = OL.mine || {}, them = (OL.opp && OL.opp.tm) || {};
+  o.hidden = false;
+  o.innerHTML = `<div class="bx pbox vsfin"><span class="lbl">${won ? 'YOU WIN' : 'YOU LOSE'}</span>
+    <p class="vsbig">${esc(me.abbr || 'YOU')} ${R.sc[li]} <span class="dim">-</span> ${R.sc[1 - li]} ${esc(them.abbr || 'OPP')}</p>
+    <p>${R.forfeit ? `${esc(op.nm)} left the game.` : gone ? `${esc(op.nm)} has left.` : `vs ${esc(op.nm)}`}${OL.ranked ? ' &middot; ranked' : ' &middot; casual'}</p>
+    ${d && OL.ranked ? `<p class="H">${d.before} &rarr; <span style="color:${t[2]}">${d.after}</span> <span class="${d.after >= d.before ? 'good' : 'bad'}">(${d.after >= d.before ? '+' : ''}${d.after - d.before})</span> &middot; <span style="color:${t[2]}">${t[1]}</span></p>` : ''}
+    ${VSDB.err && OL.ranked ? `<p class="dim">${esc(VSDB.err)}</p>` : ''}
+    <div class="row"><button class="b" data-o="leave">LEAVE</button><span class="sp"></span>${gone || R.forfeit ? '' : `<button class="b hi" data-o="again" ${waiting ? 'disabled' : ''}>${waiting ? 'WAITING FOR ' + esc(op.nm) : 'REMATCH'}</button>`}</div></div>`;
+}
+function olRematch() { OL.rm = ''; OL.result = null; OL.delta = null; olHostStart(); }
+
+/* ---------- screens ---------- */
+const vsBadge = r => { const t = vsTier(r); return `<span class="vsb" style="--c:${t[2]}">${t[1]}</span>`; };
+const olSw = c => `<span class="vssw" style="background:${c}"></span>`;
+const olWhere = () => (OL.room ? 'Games run through this Claude page. Anyone who can open it can play you.' : 'Peer to peer. Send your friend the room code.');
+SCREENS.ol = () => {
+  const P = olProf(), t = vsTier(P.r), sl = olSlots(), my = olMyTeam();
+  return `<div class="scr" style="gap:7px"><div class="top">${back('title')}<h2 class="H2">PLAY ONLINE</h2><span class="chip">PROTOTYPE</span></div>
+  <div class="row" style="gap:12px;align-items:stretch;flex:1;min-height:0">
+    <div class="bx" style="flex:1.45;padding:12px 8px 6px;display:flex;flex-direction:column;gap:5px;min-height:0"><span class="lbl">YOUR TEAM</span>
+      <div class="row" style="flex-wrap:wrap;gap:4px">${sl.map(x => `<button class="b ${P.slot === x.i ? 'hi' : ''}" data-act="olSlot" data-id="${x.i}">${olSw(x.t.c1)} ${esc(x.t.abbr)} ${esc(x.t.rec)}</button>`).join('')}<button class="b ${!sl.some(x => x.i === P.slot) ? 'hi' : ''}" data-act="olSlot" data-id="0">PICKUP</button></div>
+      <div class="list" style="flex:1">${my.pl.map((p, i) => `<div class="lr" style="grid-template-columns:18px minmax(0,1fr) auto"><span class="pos">${POS[i] || ''}</span><span class="nm">${p.su ? ico('crown', 9, 'cr') + ' ' : p.st ? ico('star', 7, 'st') + ' ' : ''}${esc(p.n)}</span><span class="dim">${oR((p.sht + p.spd + p.def + p.reb) / 4, 1)}</span></div>`).join('')}</div>
+      <p class="dim">${esc(tFull(my))} &middot; OFF ${oR(olOff(my), 1)} &middot; DEF ${oR(olDef(my), 1)}${sl.some(x => x.i === P.slot) ? '' : ' &middot; a pickup squad, since you picked no career'}</p></div>
+    <div class="col" style="flex:1;gap:9px">
+      <div class="bx" style="padding:12px 8px 6px"><span class="lbl">YOU</span><div class="row"><label class="H" for="olh">HANDLE</label><input class="in" id="olh" maxlength="12" autocomplete="off" value="${esc(P.handle)}"></div></div>
+      <div class="bx" style="padding:12px 8px 6px"><span class="lbl">RANKED</span><p><span class="vsbig" style="color:${t[2]}">${P.r}</span> ${vsBadge(P.r)}</p><p class="dim">${P.w}-${P.l}${P.gp < 10 ? ` &middot; ${10 - P.gp} placement games left` : ''} &middot; ${VSDB.shared ? 'shared leaderboard' : 'kept on this device'}</p></div>
+      <p class="dim vshow">Your starting five against a friend's. You run your offense; defense plays itself. 2-minute quarters.</p></div></div>
+  <div class="btnrow"><button class="b" data-act="go" data-id="olboard">LEADERBOARD</button><button class="b hi" data-act="go" data-id="ollobby">PLAY A FRIEND</button></div></div>`;
+};
+AFTER.ol = () => {
+  VSDB.init().then(() => { if (SCR === 'ol' && !M && OL.ui.dbOnce !== VSDB.shared) { OL.ui.dbOnce = VSDB.shared; rr(); } });
+  vsRoom().then(R => { if (R) olLobbyStart(); });
+  const h = $('#olh'); if (h) h.addEventListener('input', () => { h.value = h.value.toUpperCase().replace(/[^A-Z0-9 .'\-]/g, '').slice(0, 12); const P = olProf(); P.handle = h.value.trim() || P.handle; olSave(); olLobbyPresence(); });
+};
+SCREENS.ollobby = () => {
+  const room = !!OL.room, inc = OL.inc, list = OL.lobby || [];
+  return `<div class="scr" style="gap:8px"><div class="top">${back('ol')}<h2 class="H2">PLAY A FRIEND</h2>
+    <button class="b ${OL.ranked ? 'hi' : ''}" data-act="olRk">${OL.ranked ? 'RANKED' : 'CASUAL'}</button></div>
+  ${inc ? `<div class="bx vsinc"><span class="lbl">CHALLENGE</span><div class="row"><span class="H sp">${esc(inc.nm)} (${esc(inc.tm)}) wants a ${inc.rk ? 'ranked' : 'casual'} game.</span><button class="b" data-act="olDecline">NO</button><button class="b hi" data-act="olAccept">PLAY</button></div></div>` : ''}
+  <div class="row" style="gap:12px;align-items:stretch;flex:1;min-height:0">
+    ${room ? `<div class="bx" style="flex:1.2;display:flex;flex-direction:column;min-height:0"><span class="lbl">ON THIS PAGE NOW</span>
+      <div class="list" style="flex:1">${list.length ? list.map(p => { const v = p.presence, nm = olClean(v.nm, 12) || 'Player', busy = v.st === 'busy', c = /^#[0-9a-f]{6}$/i.test(v.c1) ? v.c1 : '#9cc3c1'; return `<div class="lr" style="grid-template-columns:10px minmax(0,1fr) auto">${olSw(c)}<span class="nm"><span class="H">${esc(nm)}</span> <span style="color:${vsTier(+v.r || 1000)[2]}">${+v.r || 1000}</span><br><span class="dim">${esc(olClean(v.tm, 26))}</span></span><button class="b" data-act="olChal" data-id="${esc(p.peer)}" ${busy ? 'disabled' : ''}>${busy ? 'BUSY' : 'PLAY'}</button></div>`; }).join('') : '<p class="dim">Nobody else has this page open. Share it with a friend, or use a room code.</p>'}</div></div>` : ''}
+    <div class="col" style="flex:1;gap:10px">
+      <div class="bx" style="padding:12px 8px 8px"><span class="lbl">MAKE A ROOM</span><p class="dim">${olWhere()}</p><button class="b hi" data-act="olCreate" style="margin-top:5px;width:100%">CREATE ROOM</button></div>
+      <div class="bx" style="padding:12px 8px 8px"><span class="lbl">JOIN A ROOM</span><div class="row"><input class="in" id="olc" maxlength="4" placeholder="CODE" autocomplete="off" value="${esc(OL.ui.join || '')}"><button class="b" data-act="olJoin">JOIN</button></div></div></div></div>
+  ${OL.ui.err ? `<p class="bad">${esc(OL.ui.err)}</p>` : ''}</div>`;
+};
+AFTER.ollobby = () => {
+  vsRoom().then(R => { if (R) { olLobbyStart(); if (SCR === 'ollobby' && !OL.ui.roomSeen) { OL.ui.roomSeen = 1; rr(); } } });
+  const c = $('#olc'); if (c) c.addEventListener('input', () => { c.value = c.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); OL.ui.join = c.value; });
+};
+const olCard = (lbl, nm, r, t) => `<div class="bx vscard" style="flex:1"><span class="lbl">${lbl}</span>${nm ? `<span class="H">${esc(nm)}</span>${vsBadge(r)}<span class="dim">${r}</span>${t ? `<span class="row" style="gap:4px">${olSw(t.c1)}<span class="H">${esc(t.abbr)}</span></span><span class="dim">OFF ${oR(olOff(t), 1)} &middot; DEF ${oR(olDef(t), 1)}</span>` : ''}` : `<span class="dim vsdots">${OL.ui.err ? '' : OL.role === 'host' ? 'Waiting for a friend' : 'Connecting'}</span>`}</div>`;
+SCREENS.olwait = () => {
+  const op = OL.opp, P = olProf(), host = OL.role === 'host';
+  return `<div class="scr" style="gap:8px"><div class="top"><button class="b sq" data-act="olCancel" aria-label="Back">${ico('left', 9)}</button><h2 class="H2">${host ? 'YOUR ROOM' : 'JOINING'}</h2><span class="chip">${OL.ranked ? 'RANKED' : 'CASUAL'}</span></div>
+  <div class="row" style="gap:12px;align-items:stretch;flex:1">
+    ${olCard('YOU', P.handle, P.r, OL.mine)}
+    <div class="col" style="justify-content:center;align-items:center;gap:6px;min-width:100px">
+      <span class="dim">ROOM CODE</span><span class="vscode">${esc(OL.ui.code || '')}</span>${host ? '<button class="b" data-act="olCopy">COPY CODE</button>' : ''}</div>
+    ${olCard('OPPONENT', op ? op.nm : '', op ? op.r : 0, op && op.tm)}</div>
+  ${OL.ui.err ? `<p class="bad">${esc(OL.ui.err)}</p>` : `<p class="dim">${host ? (op ? 'Ready when you are.' : 'Give your friend the code. They pick PLAY A FRIEND, then JOIN.') : op ? 'Waiting for the host to tip it off.' : 'Looking for the room.'}</p>`}
+  <div class="btnrow"><button class="b" data-act="olCancel">LEAVE</button>${host ? `<button class="b hi" data-act="olStart" ${op && op.tm ? '' : 'disabled'}>TIP OFF</button>` : ''}</div></div>`;
+};
+SCREENS.olboard = () => {
+  const rows = OL.ui.board;
+  return `<div class="scr" style="gap:8px"><div class="top">${back('ol')}<h2 class="H2">LEADERBOARD</h2><span class="chip">${VSDB.shared ? 'EVERYONE ON THIS PAGE' : 'YOU AND PLAYERS YOU HAVE FACED'}</span></div>
+  <div class="bx" style="flex:1;display:flex;flex-direction:column;min-height:0;padding-top:10px"><span class="lbl">RATINGS</span>
+    <div class="list" style="flex:1">${!rows ? '<p class="dim">Loading.</p>' : rows.length ? rows.map((r, i) => `<div class="lr ${r.me ? 'sel' : ''}" style="grid-template-columns:18px minmax(0,1fr) auto 40px 34px"><span class="pos">${i + 1}</span><span class="nm"><span class="H">${esc(r.h)}</span> <span class="dim">${esc(r.tm || '')}</span></span>${vsBadge(r.r)}<span class="H r">${r.r}</span><span class="dim r">${r.w}-${r.l}</span></div>`).join('') : '<p class="dim">No ranked games yet.</p>'}</div></div></div>`;
+};
+AFTER.olboard = () => { if (OL.ui.board) return; VSDB.init().then(() => VSDB.top()).then(rows => { OL.ui.board = rows; if (SCR === 'olboard' && !M) rr(); OL.ui.board = null; }); };
+Object.assign(ACT, {
+  olOpen: () => { OL.ui.err = ''; OL.ui.slots = null; go('ol'); },
+  olSlot: id => { olProf().slot = +id; olSave(); OL.mine = null; olLobbyPresence(); rr(); },
+  olRk: () => { OL.ranked = !OL.ranked; rr(); },
+  olCreate: () => olConnect(vsCode(), 'host'),
+  olJoin: () => { const c = (OL.ui.join || '').toUpperCase(); if (c.length !== 4) { OL.ui.err = 'Room codes are 4 letters.'; rr(); return; } olConnect(c, 'guest'); },
+  olCancel: () => { olLeave(); OL.ui.err = ''; go('ollobby'); },
+  olStart: () => olHostStart(),
+  olCopy: () => { try { navigator.clipboard.writeText(OL.ui.code || '').then(() => toast('Room code copied.'), () => toast('Room code: ' + OL.ui.code)); } catch (e) { toast('Room code: ' + OL.ui.code); } },
+  olChal: peer => { const code = vsCode(); OL.ui.ch = { to: peer, code, rk: OL.ranked }; olConnect(code, 'host'); },
+  olAccept: () => { const inc = OL.inc; if (!inc) return; OL.ranked = inc.rk; OL.inc = null; olConnect(inc.code, 'guest'); },
+  olDecline: () => { OL.inc = null; rr(); }
+});
 </script>
 </body>
 </html>
