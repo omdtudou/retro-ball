@@ -327,6 +327,9 @@ table.t td.tnm{width:100%;max-width:0}
 @keyframes vsd{0%{width:0}100%{width:12px}}
 .vsm .mctl .mbtn.big{min-width:62px}
 .vshow{font-size:8px;line-height:10px}.vshow b{font:700 8px/10px var(--h);color:var(--ink)}
+.troph{display:flex;flex-wrap:wrap;gap:3px;align-content:flex-start;flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ink) transparent;padding:1px}
+.troph::-webkit-scrollbar{width:3px}.troph::-webkit-scrollbar-thumb{background:var(--ink)}
+.troph .chip{padding:1px 3px;display:inline-flex;align-items:center;gap:2px}
 </style>
 </head>
 <body>
@@ -2540,7 +2543,7 @@ function bindMatch() {
   const bs = $('#bShoot');
   bs.addEventListener('pointerdown', e => {
     e.preventDefault(); audioInit(); if (!M || M.paused) return;
-    if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) { if (!M.online) toggleFF(); return; }
+    if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) { if (!M.online) toggleFF(); else if (hDef(0)) defJump(0); return; }
     try { bs.setPointerCapture(e.pointerId); } catch (err) { /* ok */ } bs.classList.add('on'); shootDown();
   });
   const su = e => { e.preventDefault(); bs.classList.remove('on'); shootUp(); };
@@ -2559,6 +2562,11 @@ function bindMatch() {
   $('#tut').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; sfx('ui'); if (b.dataset.m === 'tskip') endTutorial(false); else if (b.dataset.m === 'tdone') endTutorial(true); });
 }
 function tapCourt(x, y) {
+  if (M && !M.paused && hDef(0)) {
+    const ox = cpx(M.cam); let best = -1, bd = 16;
+    M.tm[0].ents.forEach((e, i) => { const d = dst(x, y, cpx(e.x) - ox, cpy(e.y, e.z) - e.H / 2); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) defSwitch(0, best); return;
+  }
   if (!M || M.paused || M.phase !== 'live' || !userHas()) return;
   const ox = cpx(M.cam) ; let best = -1, bd = 16;
   M.tm[0].ents.forEach((e, i) => { if (i === M.ball.i) return; const d = dst(x, y, cpx(e.x) - ox, cpy(e.y, e.z) - e.H / 2); if (d < bd) { bd = d; best = i; } });
@@ -2573,9 +2581,10 @@ function keyDown(e) {
   if (M.paused) { if (k === ' ' || k === 'Enter') resumeMatch(); return; }
   audioInit();
   if (k === 'f') { if (!M.online) toggleFF(); return; }
-  if (k === ' ') { if (!e.repeat) { if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) { if (!M.online) toggleFF(); } else shootDown(); } return; }
+  if (k === ' ') { if (!e.repeat) { if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0)) { if (!M.online) toggleFF(); else if (M.phase !== 'dunk' || (M.dunk && M.dunk.k)) defJump(0); } else shootDown(); } return; }
   if (k === 'Shift' || k === 'x' || k === 'j') { if (!e.repeat) userJuke(); return; }
-  if (k >= '1' && k <= '5') { if (M.phase === 'live' && userHas()) passTo(0, +k - 1); return; }
+  if (k >= '1' && k <= '5') { if (M.phase === 'live' && userHas()) passTo(0, +k - 1); else if (hDef(0)) defSwitch(0, +k - 1); return; }
+  if (k === 'q' && hDef(0)) { defSwitch(0, -1); return; }
   M.keys.add(k);
   if (M.jukePend > 0) { readInput(); if (Math.hypot(M.in.x, M.in.y) >= .2) fireJuke(); }
 }
@@ -2597,6 +2606,7 @@ function controlsHTML() {
     <li><b>Pass</b> Tap a teammate. Keys 1 to 5.</li>
     <li><b>Shoot</b> Hold SHOOT, let go in the green. Space.</li>
     <li><b>Juke</b> A burst that can freeze your man. Shift.</li>
+    <li><b>Tech</b> CHAIN: juke, then juke back the other way within half a second. Too soon or the same way and you lose the ball. RHYTHM: shoot right after a juke for a bigger green. FADEAWAY: hold away from the rim as you let go. Beats contests, smaller green.</li>
     <li><b>Rim</b> Near the rim, tap SHOOT to lay it up. Hold it to dunk, then hit each ring. High PWR players dunk more reliably.</li>
     <li><b>Legs</b> The bar under a name. Tired legs play worse and can get hurt dunking.</li>
     <li><b>Read D</b> Every team defends differently. Pass to the man marked OPEN.</li>
@@ -2617,7 +2627,7 @@ function pauseMatch(help) {
 function resumeMatch() { if (!M) return; M.paused = false; $('#pov').hidden = true; M.last = performance.now(); }
 
 /* ---------- possession setup ---------- */
-function resetAI() { for (const T of M.tm) for (const e of T.ents) { e.ai = null; e.inbGo = 0; e.cut = false; e.wait = rnd(.5, 2.2); e.cd = 0; e.react = 0; e.frozen = 0; e.jump = 0; e.z = 0; e.up = false; } }
+function resetAI() { for (const T of M.tm) for (const e of T.ents) { e.ai = null; e.inbGo = 0; e.cut = false; e.wait = rnd(.5, 2.2); e.cd = 0; e.react = 0; e.frozen = 0; e.jump = 0; e.z = 0; e.up = false; e.lift = 0; e.manT = -9; } }
 function setPossession(k, i) {
   M.pos = k; M.ball.mode = 'held'; M.ball.k = k; M.ball.i = i; M.sc = 24; M.assist = null; M.press = 0; M.hold = 0; M.juke = 0; M.gather = null;
   const h = M.tm[k].ents[i]; h.ai = null;
@@ -2758,7 +2768,9 @@ function remoteHandler(h, dt) {
 const inDunkRange = h => h && isHuman(h.k) && h.canD && dst(h.x, h.y, HXS[h.k], HY) < DUNK_R;
 function userJuke() {
   if (M && !M.paused && M.phase === 'dunk') { if (M.dunk && !(M.dunk.k || 0)) qteInput('J'); return; }
-  if (!M || M.paused || M.phase !== 'live' || !userHas() || M.jukeCd > 0) return;
+  if (M && !M.paused && hDef(0)) { defSteal(0); return; }
+  if (!M || M.paused || M.phase !== 'live' || !userHas()) return;
+  if (M.jukeCd > 0 && M.t - (M.jukeT || -9) > CHAIN_W[1] + .02) return;   // well after a juke: still cooling down, nothing happens
   readInput();                                   // use the keys held right now, not last frame's
   if (Math.hypot(M.in.x, M.in.y) < .2) { if (!(M.jukePend > 0)) M.jukePend = .09; return; }  // Shift a hair before the direction key: wait for it
   fireJuke();
@@ -2766,19 +2778,118 @@ function userJuke() {
 /* fire a pending or immediate juke: the held direction if there is one, otherwise straight at the rim */
 function fireJuke() {
   M.jukePend = 0;
-  if (M.phase !== 'live' || !userHas() || M.jukeCd > 0) return;
+  if (M.phase !== 'live' || !userHas()) return;
   const h = M.tm[0].ents[M.ball.i]; let x = M.in.x, y = M.in.y;
   if (Math.hypot(x, y) < .2) { x = HXS[0] - h.x; y = HY - h.y; }
-  doJuke(h, x, y);
+  humanJuke(h, x, y);
 }
+/* ---------- tech ----------
+   CHAIN CROSSOVER: juke, then juke back the other way inside the window. The second juke skips the cooldown and breaks ankles.
+     Too soon, or the same way again, and you lose the handle.
+   RHYTHM SHOT: start a jumper right after a juke. Bigger green, and the contest counts for less. Too soon and the shot never starts.
+   FADEAWAY: hold away from the rim as you let go of a jumper. The contest counts for half, but the green shrinks. */
+const CHAIN_W = [.12, .55], RHYTHM_W = [.08, .35];
+function towardRim(h) { const dx = HXS[h.k] - h.x, dy = HY - h.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }
+function chainDir(h, x, y) {
+  const m = Math.hypot(x, y) || 1, nx = x / m, ny = y / m, [tx, ty] = towardRim(h), lat = (ax, ay) => ax * -ty + ay * tx;
+  const l1 = lat(M.jx, M.jy), l2 = lat(nx, ny);
+  return nx * M.jx + ny * M.jy < -.2 || (l1 * l2 < 0 && Math.abs(l1) > .25 && Math.abs(l2) > .25);
+}
+/* since: seconds from the last juke; an online guest sends its own button timing so lag cannot break the window */
+function humanJuke(h, x, y, since) {
+  const t = since !== undefined ? since : M.t - (M.jukeT || -9), cooling = since !== undefined ? t < 2.2 : M.jukeCd > 0;
+  if (!cooling) { M.chained = false; if (since !== undefined) M.jukeCd = 0; doJuke(h, x, y); return 'juke'; }
+  if (M.jukeH !== h) return '';
+  if (t < CHAIN_W[0]) { bobble(h); return 'bobble'; }
+  if (t <= CHAIN_W[1] && !M.chained) { if (chainDir(h, x, y)) { chainJuke(h, x, y); return 'chain'; } bobble(h); return 'bobble'; }
+  return '';
+}
+function chainJuke(h, x, y) {
+  const m = Math.hypot(x, y) || 1; M.jx = x / m; M.jy = y / m; M.juke = .24; M.jukeCd = 2.2; M.jukeT = M.t; M.jukeH = h; M.chained = true;
+  sfx('juke'); tone(560, .08, 'sawtooth', .035, 340, .05);
+  const d0 = dribOf(h); d0.mv = null; dribMove(h, 'cross');
+  popup('CHAIN!', h.x, h.y, 9, isHuman(h.k) && h.k === 0 ? '#ffb627' : '#ff8a3d', 1);
+  let froze = 0;
+  for (const d of M.tm[1 - h.k].ents) {
+    const lane = dst(h.x, h.y, HXS[h.k], HY) < 16, help = lane && dst(d.x, d.y, HXS[h.k], HY) < dst(h.x, h.y, HXS[h.k], HY) - 2;
+    if (dst(d.x, d.y, h.x, h.y) < 10 && R() < clamp(.8 + (h.spd - d.def) * .06, .45, .95) * (help ? .5 : lane ? .8 : 1)) { d.frozen = lane ? .7 : 1.0; froze++; }
+  }
+  if (froze) { popup('ANKLES!', h.x, h.y - 1, 11, '#ffb627', 1); tick(`${h.name} crosses him over twice. Ankles broken!`); }
+  else tick(`${h.name} with the double crossover.`);
+}
+function bobble(h) {
+  popup('BOBBLED!', h.x, h.y, 10, h.k === 0 ? '#ff5a6e' : '#7ee081', 1); sfx('steal'); tick(`${h.name} loses the handle!`);
+  M.juke = 0; M.jukeCd = 1.2; M.gather = null; M.meter = null; M.shot = null;
+  const a = rnd(0, Math.PI * 2); looseBall(h.x, h.y, 2.4, Math.cos(a) * rnd(6, 10), Math.sin(a) * rnd(6, 10), 4);
+  M.looseWhy = 'fumble'; h.react = .4;
+}
+function fadingAway(h) {
+  if (!h || !isHuman(h.k)) return false;
+  if (h.k === 0 && M.joy === null && !M.guestView) readInput();
+  const I = h.k === 0 ? M.in : (M.remote1 || { x: 0, y: 0 }), m = Math.hypot(I.x, I.y); if (m < .3) return false;
+  const [tx, ty] = towardRim(h); return (I.x * tx + I.y * ty) / m < -.45;
+}
+function shotMods(h) { const rh = !!(M.meter && M.meter.rh), fade = fadingAway(h); return { rh, fade, cm: (rh ? .6 : 1) * (fade ? .5 : 1), wm: (rh ? 1.5 : 1) * (fade ? .7 : 1) }; }
+function meterGreen(h, c) { const sm = shotMods(h); return clamp(greenW(h.sht, c * sm.cm) * sm.wm, .04, .3); }
 function doJuke(h, x, y) {
   if (M.jukeCd > 0) return;
-  const m = Math.hypot(x, y) || 1; M.jx = x / m; M.jy = y / m; M.juke = .22; M.jukeCd = 2.2; sfx('juke'); dribJuke(h, M.jx);
+  const m = Math.hypot(x, y) || 1; M.jx = x / m; M.jy = y / m; M.juke = .22; M.jukeCd = 2.2; M.jukeT = M.t; M.jukeH = h; sfx('juke'); dribJuke(h, M.jx);
   if (M.tut && h.k === 0) tutEvent('juke');
   for (const d of M.tm[1 - h.k].ents) {
     const lane = dst(h.x, h.y, HXS[h.k], HY) < 16, help = lane && dst(d.x, d.y, HXS[h.k], HY) < dst(h.x, h.y, HXS[h.k], HY) - 2;
     if (dst(d.x, d.y, h.x, h.y) < 5.8 && R() < clamp(.5 + (h.spd - d.def) * .06, .2, .8) * (help ? .25 : lane ? .6 : 1)) { d.frozen = lane ? .42 : .65; popup('ANKLES!', d.x, d.y, 8, '#ffb627', 1); }
   }
+}
+
+/* ---------- human defense (online) ----------
+   On defense you run one defender, ringed in white. Let go of the stick and he holds his spot for a second, then guards on his own.
+   SHOOT = jump to contest. Time it with the shot: jump early and he hangs in the air while the shooter walks past.
+   JUKE = reach for a steal. Miss and he stumbles; reach from behind or keep reaching and you get called for a foul.
+   1 to 5 or tap a teammate to switch. Q takes the man nearest the ball. */
+const hDef = k => !!(M && M.online && !M.guestView && isHuman(k) && M.pos !== k);
+function defIn(k) { if (k === 0) { if (M.joy === null) readInput(); return M.in; } return M.remote1 || { x: 0, y: 0 }; }
+function ballGuard(k) {
+  const b = M.ball, o = b.mode === 'held' ? M.tm[b.k].ents[b.i] : b; let bi = 0, bd = 1e9;
+  M.tm[k].ents.forEach((d, i) => { const dd = dst(d.x, d.y, o.x, o.y); if (dd < bd) { bd = dd; bi = i; } });
+  return bi;
+}
+function defCtl(k) { if (!M.dc) M.dc = [-1, -1]; if (!(M.dc[k] >= 0 && M.dc[k] < 5)) M.dc[k] = ballGuard(k); return M.tm[k].ents[M.dc[k]]; }
+function defSwitch(k, i) { if (!hDef(k)) return; if (!M.dc) M.dc = [-1, -1]; M.dc[k] = i >= 0 && i < 5 ? i : ballGuard(k); }
+function defMove(d, I, h, dt) {
+  const m = Math.max(1, Math.hypot(I.x, I.y)), sp = (13.2 + d.def * .65) * 1.12;
+  d.x = clamp(d.x + I.x / m * sp * dt, .6, CL - .6); d.y = clamp(d.y + I.y / m * sp * dt, .8, CWD - .4); d.sx = d.x; d.sy = d.y;
+  d.moving = Math.hypot(I.x, I.y) > .2; d.fx = h.x > d.x ? 1 : -1; d.up = (M.phase === 'meter' || M.phase === 'shot') && dst(d.x, d.y, h.x, h.y) < 4.4;
+}
+function defJump(k) {
+  if (!hDef(k) || !['live', 'pass', 'meter', 'shot', 'dunk'].includes(M.phase)) return;
+  const d = defCtl(k); if (d.lift > 0 || d.react > 0 || d.frozen > 0) return;
+  d.lift = .55; d.jump = .45; d.up = true; d.moving = false;
+}
+function defSteal(k) {
+  if (!hDef(k) || M.phase !== 'live' || M.ball.mode !== 'held') return;
+  const d = defCtl(k), st = M.stCd || (M.stCd = [0, 0]); if (d.lift > 0 || d.react > 0 || d.frozen > 0 || st[k] > 0) return;
+  st[k] = .8; const h = M.tm[1 - k].ents[M.ball.i], dd = dst(d.x, d.y, h.x, h.y); d.jump = .16;
+  const rf = M.reach || (M.reach = [0, 0]); rf[k] = Math.max(0, rf[k] - (M.t - (M.reachT || [0, 0])[k]) * .25) + 1; (M.reachT || (M.reachT = [0, 0]))[k] = M.t;
+  if (dd > 3.8) { d.react = .25; popup('WHIFF', d.x, d.y, 7, '#9cc3c1', 1); return; }
+  const hx = HXS[h.k], front = (d.x - h.x) * (hx - h.x) + (d.y - h.y) * (HY - h.y) > 0, base = stealOdds(h, d);
+  const p = clamp(base + (d.def - h.spd) * .03 - (M.juke > 0 ? .1 : 0) + (front ? 0 : .04) - (dd > 3.1 ? .08 : 0), .03, .6);
+  if (R() < p) { rf[k] = 0; steal(d, false); return; }
+  if (R() < clamp((front ? .08 : .22) + (base < .1 ? .1 : 0) + (rf[k] - 1) * .09, 0, .6)) { reachFoul(d, h); return; }
+  d.react = .45; popup('MISSED', d.x, d.y, 7, '#9cc3c1', 1); sfx('juke');
+}
+/* where the dribble is decides the steal: the ball on your side or out in front mid-crossover is there to take,
+   on the far hip or behind the back it is not. The handler protects it by dribbling away from you. */
+function stealOdds(h, d) {
+  const mv = h.dr && h.dr.mv, p = dribPos(h), rel = d.x - h.x;
+  if (mv && mv.type === 'btb' && p.back) return .05;
+  if (mv && (mv.type === 'cross' || mv.type === 'inout') && Math.abs(mv.t / mv.dur - .5) < .25) return .48;
+  if (Math.abs(rel) < .5) return .22;
+  return Math.sign(p.x) === Math.sign(rel) ? .42 : .07;
+}
+function reachFoul(d, h) {
+  popup('REACH-IN!', d.x, d.y, 10, '#ffb627', 1); sfx('whistle'); M.reach[d.k] = 0;
+  const sc = M.sc; turnoverTo(h.k, `Reach-in foul on ${d.name}. ${M.tm[h.k].name} keep the ball.`);
+  const T = M.timer; if (T) { const f = T.fn; T.fn = () => { f(); if (M) M.sc = Math.max(14, sc); }; }
 }
 
 /* ---------- AI: defense ---------- */
@@ -2866,9 +2977,14 @@ function defend(D, A, dt, bo) {
     const g = Math.min(4.6, dh * .5); rx = hx + (h.x - hx) / dh * g; ry = HY + (h.y - HY) / dh * g;
   }
   const mul = D.k === 1 ? M.diffSpd : 1, shooting = M.phase === 'meter' || M.phase === 'shot';
+  const hc = hDef(D.k) ? defCtl(D.k) : null, I = hc ? defIn(D.k) : null, steer = hc && Math.hypot(I.x, I.y) > .2;
+  if (steer) hc.manT = M.t;
+  const manual = hc && (steer || M.t - (hc.manT === undefined ? -9 : hc.manT) < 1.2);   // let go and he holds the spot for a moment, then guards on his own
   D.ents.forEach((d, i) => {
     if (d.frozen > 0) { d.frozen -= dt; d.moving = false; return; }
     if (d.react > 0) { d.react -= dt; d.moving = false; d.up = false; return; }
+    if (d.lift > 0) { d.moving = false; d.up = true; d.sx = d.x; d.sy = d.y; return; }
+    if (d === hc && manual) { defMove(d, I, h, dt); return; }
     const onb = i === bo && !M.demo, t = i === helper ? { x: px, y: py } : i === rim ? { x: rx, y: ry } : defTarget(D, A, i, bo), kk = Math.min(1, dt * (onb ? 6 + d.def * .8 : 3 + d.def * .7));
     d.sx += (t.x - d.sx) * kk; d.sy += (t.y - d.sy) * kk;
     moveTo(d, d.sx, d.sy, (13.2 + d.def * .65) * (onb ? (dh < 28 ? 1.16 : .97) : i === bo ? .94 : i === rim ? 1.15 : 1) * mul, dt);
@@ -2922,7 +3038,12 @@ function updPass(dt) {
   if (!b.safe && gone > 4.5 && left > 2) {
     for (let i = 0; i < 5; i++) {
       const d = D.ents[i]; if (b.rolled[i] || d.frozen > 0 || (i === b.from && gone < 7)) continue;
-      if (dst(b.x, b.y, d.x, d.y) < 1.0) { b.rolled[i] = 1; if (R() < clamp(.04 + d.def * .018, .04, .22) * (D.k === 1 ? M.diffMul : 1)) { steal(d, true); return; } }
+      const mine = hDef(D.k) && M.dc && M.dc[D.k] === i;
+      const bd2 = dst(b.x, b.y, d.x, d.y);
+      if (bd2 < (mine ? 1.5 : 1.0)) {
+        b.rolled[i] = 1; let pd = bd2;   // how squarely he sits in the lane
+        if (mine) { const vx = to.x - b.sx, vy = to.y - b.sy, u = clamp(((d.x - b.sx) * vx + (d.y - b.sy) * vy) / (vx * vx + vy * vy || 1), 0, 1); pd = dst(d.x, d.y, b.sx + vx * u, b.sy + vy * u); }
+        if (R() < (mine ? clamp(.3 + d.def * .03 + (pd < .8 ? .2 : 0), .3, .7) : clamp(.04 + d.def * .018, .04, .22) * (D.k === 1 ? M.diffMul : 1))) { steal(d, true); return; } }
     }
   }
   if (u >= 1) {
@@ -2938,7 +3059,7 @@ function contest(h) {
   for (const d of M.tm[1 - h.k].ents) {
     if (d.frozen > 0) continue; const dd = dst(h.x, h.y, d.x, d.y); if (dd >= 5.4) continue;
     const hx = HXS[h.k], dot = (d.x - h.x) * (hx - h.x) + (d.y - h.y) * (HY - h.y);
-    const f = (1 - dd / 5.4) * (dot > 0 ? 1 : .45) * (.6 + d.def * .06) * clamp(1 + (d.ht - h.ht) * .02, .75, 1.3);
+    const f = (1 - dd / 5.4) * (dot > 0 ? 1 : .45) * (.6 + d.def * .06) * clamp(1 + (d.ht - h.ht) * .02, .75, 1.3) * (d.lift > 0 ? 1.4 : 1);
     if (f > best) { sec = best; best = f; who = d; } else if (f > sec) sec = f;
   }
   return { c: clamp(best + (M.demo ? 0 : sec * .32), 0, 1), who };
@@ -2947,6 +3068,7 @@ function contest(h) {
 function blockChance(h, d, c, kind) {
   if (!d || M.tut) return 0;
   const ha = clamp((d.ht - h.ht) * .012, -.08, .12), sk = (d.def - 5) * .012 + (d.reb - 5) * .006;
+  if (d.lift > 0) { const b0 = blockChance(h, Object.assign({}, d, { lift: 0 }), c, kind); return clamp(b0 * 1.8 + (c > .3 ? .04 : 0), 0, .45); }
   if (kind === 'dunk') return c > .25 ? clamp((c - .25) * .6 + ha * .5 + sk * .4, 0, .32) : 0;
   if (kind === 'layup') return c > .3 ? clamp((c - .3) * .36 + ha + sk, 0, .3) : 0;
   return c > .45 ? clamp((c - .45) * .3 + ha * .7 + sk * .8, 0, .22) : 0;
@@ -2954,7 +3076,7 @@ function blockChance(h, d, c, kind) {
 function shotZone(k, x, y, kind) { if (kind === 'layup' || dst(x, y, HXS[k], HY) < 8) return 'paint'; return isThree(k, x, y) ? 'three' : 'mid'; }
 const zoneOf = (e, z) => (e.zones ? e.zones[z] || 0 : 0);
 function greenW(sht, c) { return clamp(.1 + sht * .009 - c * .05, .05, .2); }
-function shootDown(k) {
+function shootDown(k, rsince) {
   k = k || 0;
   if (!M || M.paused) return;
   if (M.phase === 'dunk') { if (M.dunk && M.dunk.k === k) qteInput('S'); return; }
@@ -2963,7 +3085,13 @@ function shootDown(k) {
     if (M.gather) return;
     if (d < DUNK_R && h.canD) { M.gather = { t: 0 }; return; }
     if (d < 6.25) launch(k, h.i, 'layup');
-    else { M.phase = 'meter'; M.meter = { t: 0 }; h.moving = false; M.juke = 0; }
+    else {
+      const since = M.jukeH !== h ? 9 : rsince !== undefined ? rsince : M.t - M.jukeT;
+      if (since < RHYTHM_W[0]) { popup('TOO SOON', h.x, h.y, 8, '#ff5a6e', 1); return; }
+      const rh = since <= RHYTHM_W[1];
+      M.phase = 'meter'; M.meter = { t: 0, rh }; h.moving = false; M.juke = 0;
+      if (rh) popup('RHYTHM', h.x, h.y, 8, '#7ee081', 1);
+    }
   } else if (M.phase === 'ft' && M.ft && M.ft.k === k && M.ft.state === 'aim') ftShoot();
 }
 function shootUp(k, mt) {
@@ -2980,15 +3108,19 @@ function updGather(h, dt) {
 }
 function launch(k, i, kind, mt) {
   const A = M.tm[k], h = A.ents[i], hx = A.hoop, d = dst(h.x, h.y, hx, HY), three = kind === 'jump' && isThree(k, h.x, h.y);
-  const { c, who } = contest(h); let prob, dunk = false, perfect = false;
+  const { c, who } = contest(h); let prob, dunk = false, perfect = false, cc = c, fade = false;
   if (kind === 'layup') {
     const ins = h.sht * .4 + h.reb * .3 + h.spd * .3; prob = .62 + ins * .025 - c * .4 + (h.ht - 78) * .005;
     if (d < 4.4 && c < .2 && h.rsum >= 10 && h.legs >= LEGS_RISK && !h.hurt && (!isHuman(k) || !h.canD)) { dunk = true; prob = .97; }
   } else {
     let tim;
-    if (mt !== undefined) { const w = greenW(h.sht, c), err = Math.abs(mt - GC); perfect = err <= w / 2; tim = perfect ? .08 : -Math.min(.4, (err - w / 2) * 1.8); }
+    if (mt !== undefined) {
+      if (k === 0 && M.joy === null && !M.guestView) readInput();
+      const sm = shotMods(h); cc = c * sm.cm; fade = sm.fade;
+      const w = clamp(greenW(h.sht, cc) * sm.wm, .04, .3), err = Math.abs(mt - GC); perfect = err <= w / 2; tim = perfect ? .08 : -Math.min(.4, (err - w / 2) * 1.8);
+    }
     else { perfect = R() < M.aiPerfect[k]; tim = perfect ? .08 : -rnd(.02, .18); }
-    prob = three ? .255 + h.sht * .022 - Math.max(0, d - 25) * .029 - c * .28 + tim : .39 + h.sht * .02 - Math.max(0, d - 8.3) * .0058 - c * .3 + tim;
+    prob = three ? .255 + h.sht * .022 - Math.max(0, d - 25) * .029 - cc * .28 + tim : .39 + h.sht * .02 - Math.max(0, d - 8.3) * .0058 - cc * .3 + tim;
   }
   const zone = shotZone(k, h.x, h.y, kind); prob += zoneOf(h, zone) * .025;
   if (h.sup) { const clutch = M.q >= 4 && M.clock < M.qlen * .5 && Math.abs(A.score - M.tm[1 - k].score) <= 6; prob += (clutch ? .065 : 0) + ((h.hot || 0) >= 3 ? .02 : 0); }
@@ -2996,9 +3128,9 @@ function launch(k, i, kind, mt) {
   prob = clamp(prob + (k === 0 ? M.diffShot : M.oppShot), .02, .97);
   let blocked = false, foul = false;
   if (M.tut) { /* no blocks or fouls while learning */ }
-  else if (R() < blockChance(h, who, c, dunk ? 'dunk' : kind)) blocked = true;
+  else if (R() < blockChance(h, who, cc, dunk ? 'dunk' : kind)) blocked = true;
   else if (kind === 'layup') { if (c > .3 && R() < .16) foul = true; }
-  else if (c > .6 && R() < .035) foul = true;
+  else if (cc > .6 && R() < .035) foul = true;
   const made = !blocked && R() < prob;
   if (!(foul && !made)) {
     const was = h.hot || 0; h.hot = made ? was + 1 : 0; h.cold = made ? 0 : (h.cold || 0) + 1;
@@ -3025,6 +3157,7 @@ function launch(k, i, kind, mt) {
   b.tx = hx + Math.cos(oa) * off; b.ty = HY + Math.sin(oa) * off; b.z1 = 10;
   b.dur = kind === 'layup' ? .36 : .48 + d / 62; b.h = kind === 'layup' ? 1.6 : 3 + d * .22;
   b.x = b.sx; b.y = b.sy; b.z = b.z0;
+  if (fade) { const [tx, ty] = towardRim(h); h.fade = .3; h.fdx = -tx * 6; h.fdy = -ty * 6; popup('FADEAWAY', h.x, h.y - 2, 8, '#9cc3c1', 1); }
   if (perfect) popup('PERFECT', h.x, h.y, 9, '#7ee081', 1);
 }
 const easeIO = u => (1 - Math.cos(Math.PI * u)) / 2;
@@ -3079,7 +3212,7 @@ function carom(fx, fy, long) {
   const b = M.ball; looseBall(b.x, b.y, 10.2, (lx - b.x) / T, (ly - b.y) / T, (0 - 10.2 + .5 * GRAV * T * T) / T);
 }
 function looseBall(x, y, z, vx, vy, vz) {
-  const b = M.ball; b.mode = 'loose'; b.x = x; b.y = y; b.z = z; b.vx = vx; b.vy = vy; b.vz = vz; b.t = 0;
+  M.looseWhy = null; const b = M.ball; b.mode = 'loose'; b.x = x; b.y = y; b.z = z; b.vx = vx; b.vy = vy; b.vz = vz; b.t = 0;
   M.phase = 'loose'; M.meter = null;
   const shooter = M.shot ? M.shot.k : M.pos;
   for (const T of M.tm) for (const e of T.ents) { e.react = T.k === shooter ? rnd(.08, .18) : rnd(.03, .09); e.jump = e.jump || 0; }
@@ -3123,7 +3256,10 @@ function grab(e) {
   const shooter = M.shot ? M.shot.k : M.pos, off = e.k === shooter, mine = e.k === 0;
   if (mine && e.p) M.box[e.p.id].reb++;
   e.jump = .35;
-  if (off) {
+  if (M.looseWhy === 'fumble') {
+    M.looseWhy = null; const sc = M.sc; resetAI(); setPossession(e.k, e.i); M.phase = 'live'; if (off) M.sc = sc;
+    tick(`${e.name} ${off ? 'recovers the loose ball' : 'scoops up the loose ball'}.`); if (!off) popup('STRIPPED!', e.x, e.y, 9, mine ? '#7ee081' : '#ff5a6e', 1); sfx(mine ? 'good' : 'opp');
+  } else if (off) {
     resetAI(); setPossession(e.k, e.i); M.sc = 14; M.phase = 'live';
     popup('BOARD!', e.x, e.y, 10, mine ? '#7ee081' : '#ff5a6e', 1); tick(`${e.name} grabs the offensive rebound!`); sfx(mine ? 'good' : 'opp');
   } else {
@@ -3522,7 +3658,8 @@ function simToEnd() {
 function update(dt) {
   M.t += dt; M.tickT += dt; if (M.cheer > 0) M.cheer -= dt; M.swish[0] -= dt; M.swish[1] -= dt; if (M.jukeCd > 0) M.jukeCd -= dt;
   for (const p of M.pop) p.t += dt; while (M.pop.length && M.pop[0].t > 1.3) M.pop.shift();
-  for (const T of M.tm) for (const e of T.ents) { if (e.jump > 0) { e.jump -= dt; e.z = Math.max(0, Math.sin(Math.max(0, e.jump) / .45 * Math.PI) * 2.2); } else if (!(M.phase === 'meter' && T.k === M.pos && e.i === M.ball.i) && !(M.dunk && T.k === (M.dunk.k || 0) && e.i === M.dunk.i)) e.z = 0; }
+  if (M.online) { if (M.pos !== M.lastPos) { M.lastPos = M.pos; M.dc = [-1, -1]; } if (M.stCd) { M.stCd[0] -= dt; M.stCd[1] -= dt; } M.myDc = hDef(0) ? defCtl(0).i : -1; }
+  for (const T of M.tm) for (const e of T.ents) { if (e.lift > 0) e.lift -= dt; if (e.fade > 0) { e.fade -= dt; e.x = clamp(e.x + e.fdx * dt, .6, CL - .6); e.y = clamp(e.y + e.fdy * dt, .8, CWD - .4); } if (e.jump > 0) { e.jump -= dt; e.z = Math.max(0, Math.sin(Math.max(0, e.jump) / .45 * Math.PI) * 2.2); } else if (!(M.phase === 'meter' && T.k === M.pos && e.i === M.ball.i) && !(M.dunk && T.k === (M.dunk.k || 0) && e.i === M.dunk.i)) e.z = 0; }
   if (M.rimShake > 0) M.rimShake -= dt;
   if (M.timer) { M.timer.t -= dt; if (M.timer.t <= 0) { const f = M.timer.fn; M.timer = null; f(); if (!M || M.dead) return; } }
   const k = M.pos, A = M.tm[k], D = M.tm[1 - k];
@@ -3590,10 +3727,12 @@ function loop(ts) {
 /* ---------- drawing ---------- */
 function hud() {
   const b = $('#bShoot'), j = $('#bJuke'), mine = userHas() || (M.phase === 'ft' && M.ft && M.ft.k === 0 && M.ft.state === 'aim') || (M.phase === 'meter' && M.pos === 0);
-  const lab = mine ? 'SHOOT' : M.online ? 'DEFENSE' : M.ff ? 'FAST: ON' : 'FAST >>';
-  if (M.hud.b !== lab) { M.hud.b = lab; b.textContent = lab; b.classList.toggle('ff', !mine); }
-  const jv = mine && M.phase !== 'ft';
+  const dfd = !mine && hDef(0) && M.phase !== 'ft' && M.phase !== 'final';
+  const lab = mine ? 'SHOOT' : dfd ? 'BLOCK' : M.online ? 'DEFENSE' : M.ff ? 'FAST: ON' : 'FAST >>';
+  if (M.hud.b !== lab) { M.hud.b = lab; b.textContent = lab; b.classList.toggle('ff', !mine && !dfd); }
+  const jv = (mine && M.phase !== 'ft') || dfd, jl = dfd ? 'STEAL' : 'JUKE';
   if (M.hud.j !== jv) { M.hud.j = jv; j.style.visibility = jv ? 'visible' : 'hidden'; }
+  if (M.hud.jl !== jl) { M.hud.jl = jl; j.textContent = jl; }
   const q = M.dunk && M.dunk.ph === 'qte' && !(M.dunk.k || 0) ? M.dunk.seq[M.dunk.step] : '';
   if (M.hud.q !== q) { M.hud.q = q; b.classList.toggle('qte', q === 'S'); j.classList.toggle('qte', q === 'J'); }
 }
@@ -3646,7 +3785,7 @@ function drawWorld(g, silOnly) {
   for (const T of M.tm) for (const e of T.ents) {
     const hasB = b.mode === 'held' && b.k === T.k && b.i === e.i, show = T.k === 0 ? nm >= 1 : (nm === 2 || (hasB && nm >= 1));
     if (!show) continue;
-    const mineKey = T.k === 0 && userHas() && !hasB && (M.phase === 'live' || M.phase === 'pass' || M.phase === 'meter');
+    const mineKey = T.k === 0 && (userHas() || (M.online && M.myDc >= 0)) && !hasB && (M.phase === 'live' || M.phase === 'pass' || M.phase === 'meter');
     const label = (mineKey ? (e.i + 1) + ' ' : '') + (e.sup ? '' : e.star ? '*' : '') + e.last;
     labels.push({ legs: T.k === 0 && !M.demo && (e.legs < 70 || e.hurt) ? e.legs : -1, s: label, x: X(e.x) + 1, y: cpy(e.y, e.z) - e.H - 10 - (e.sup ? 6 : 0), w: txtW(label, 1), c: e.hurt ? '#ff5a6e' : hasB ? '#ffb627' : blazing(e) ? '#c77dff' : e.hot >= 3 ? '#ff8a3d' : e.cold >= 4 ? '#74c0fc' : T.k === 0 ? '#ffffff' : '#bfe0dd', pri: hasB ? 0 : 1, fy: e.y });
   }
@@ -3686,7 +3825,7 @@ function drawHUD(g) {
   }
   if (M.phase === 'live' && userHas() && M.press > .35 && Math.floor(M.t * 8) % 2) { const h = M.tm[0].ents[b.i]; txt(g, '!', X(h.x) + 1, cpy(h.y) - h.H - 18, 1, '#ff5a6e', true, '#081a1f'); }
   if (M.phase === 'meter' && M.pos === 0) {
-    const h = M.tm[0].ents[b.i], w = greenW(h.sht, contest(h).c), x = clamp(X(h.x) + 12, 4, VW - 12), y = cpy(h.y) - h.H - 14, H = 30;
+    const h = M.tm[0].ents[b.i], w = meterGreen(h, contest(h).c), x = clamp(X(h.x) + 12, 4, VW - 12), y = cpy(h.y) - h.H - 14, H = 30;
     const toY = v => y + H - Math.round(v / METER_MAX * H);
     g.fillStyle = '#081a1f'; g.fillRect(x - 1, y - 1, 8, H + 2); g.fillStyle = '#2c4a50'; g.fillRect(x, y, 6, H);
     g.fillStyle = '#7ee081'; g.fillRect(x, toY(GC + w / 2), 6, Math.max(2, toY(GC - w / 2) - toY(GC + w / 2)));
@@ -3709,7 +3848,7 @@ function drawHUD(g) {
 function drawEnt(g, e, T, X) {
   const b = M.ball, hasB = b.mode === 'held' && b.k === T.k && b.i === e.i, sx = X(e.x), sy = cpy(e.y);
   const shooting = (M.phase === 'meter' && hasB) || (M.shot && M.shot.k === T.k && M.shot.i === e.i && e.jump > 0) || (M.phase === 'ft' && M.ft && M.ft.k === T.k && M.ft.i === e.i && M.ft.state === 'fly');
-  const ring = hasB && !M.demo && M.phase !== 'ft' ? (T.k === 0 ? '#ffb627' : '#ff5a6e') : null;
+  const ring = hasB && !M.demo && M.phase !== 'ft' ? (T.k === 0 ? '#ffb627' : '#ff5a6e') : T.k === 0 && M.online && M.myDc === e.i && M.phase !== 'ft' ? '#ffffff' : null;
   const drib = hasB && M.phase !== 'meter' && M.phase !== 'ft' ? dribPos(e) : null;
   if (drib && drib.back) drawDrib(g, e, sx, drib);
   drawPl(g, sx, sy, e.z, T.c1, T.c2, e.skin, e.hair, M.t, { moving: e.moving, i: e.i, ring, up: shooting || e.up || (M.phase === 'loose' && e.jump > 0), H: e.H, W: e.W, sq: e.sq || 0 });
@@ -4205,10 +4344,10 @@ SCREENS.hof = () => {
   }
   return `<div class="scr" style="gap:8px"><div class="top">${back('hub')}<h2 class="H2">HALL OF FAME</h2>${tabs}</div>
     <div class="row grow" style="align-items:stretch;gap:12px">
-      <div class="bx col" style="flex:1;gap:5px;padding:11px 8px 7px"><span class="lbl">THE COACH</span>
+      <div class="bx col" style="flex:1;gap:5px;padding:11px 8px 7px;min-height:0"><span class="lbl">THE COACH</span>
         <div class="row">${coachImg(36, '#3fbf5f')}<div class="col" style="gap:1px"><span class="H">${esc(coachName())}</span><span class="dim">${c.seasons} full season${c.seasons === 1 ? '' : 's'} &middot; ${c.teams.length} team${c.teams.length === 1 ? '' : 's'}</span></div></div>
         <table class="t"><tr><td>Regular season</td><td class="r">${c.w}-${c.l}</td></tr><tr><td>Playoffs</td><td class="r">${c.pw}-${c.pl}</td></tr><tr><td>Playoff trips</td><td class="r">${c.playoffs}</td></tr><tr><td>${CUP} titles</td><td class="r hi">${G.titles}</td></tr><tr><td>Times fired</td><td class="r">${c.fired}</td></tr></table>
-        <div class="row" style="flex-wrap:wrap;gap:4px">${G.champs.filter(x => x.mine).map(x => `<span class="chip hi">${ico('trophy', 7)} ${x.year}</span>`).join('') || '<span class="dim">No banners yet.</span>'}</div></div>
+        ${(() => { const won = G.champs.filter(x => x.mine).slice().reverse(), short = won.length > 6; return `<div class="troph">${won.map(x => `<span class="chip hi" title="${x.year}">${ico('trophy', 7)}${short ? "'" + String(x.year).slice(-2) : x.year}</span>`).join('') || '<span class="dim">No banners yet.</span>'}</div>`; })()}</div>
       <div class="bx" style="flex:1.2;padding:9px 5px 4px;display:flex;flex-direction:column"><span class="lbl">INDUCTED PLAYERS</span>
         <div class="list grow">${G.hof.length ? G.hof.slice().reverse().map(h => `<div class="lr" style="grid-template-columns:18px 1fr auto"><span class="pos">${h.pos}</span><span class="nm">${esc(h.name)} <span class="dim">${h.year}, ${TEAMS[h.team].abbr}</span></span><span class="dim">${h.ppg} PTS ${h.rpg} REB${h.titles ? ' &middot; ' + h.titles + ico('trophy', 7) : ''}</span></div>`).join('')
           : '<p class="dim">When a great player of yours retires, he goes in here: five seasons at 6 points a game, a peak of nearly 4 stars, or two titles.</p>'}</div>
@@ -4605,14 +4744,20 @@ function onlineHostTick(dt) {
 function olSnap() {
   const b = M.ball, D = M.dunk, F = M.ft;
   return { n: ++OL.n, mid: M.mid, ph: M.phase, q: M.q, c: oR(M.clock, 2), sc: oR(M.sc, 2), po: M.pos, s: [M.tm[0].score, M.tm[1].score],
-    e: M.tm[0].ents.concat(M.tm[1].ents).map(e => [oR(e.x, 2), oR(e.y, 2), oR(e.z || 0, 2), e.fx, e.moving ? 1 : 0, e.up ? 1 : 0, oR(e.frozen || 0, 2), oR(e.jump || 0, 2), e.hot || 0, e.cold || 0]),
+    e: M.tm[0].ents.concat(M.tm[1].ents).map(e => [oR(e.x, 2), oR(e.y, 2), oR(e.z || 0, 2), e.fx, e.moving ? 1 : 0, e.up ? 1 : 0, oR(e.frozen || 0, 2), oR(e.jump || 0, 2), e.hot || 0, e.cold || 0, e.lift > 0 || e.react > 0 || e.frozen > 0 ? 1 : 0]),
     b: [b.mode, b.k, b.mode === 'pass' ? b.to : b.i, oR(b.x, 2), oR(b.y, 2), oR(b.z || 0, 2)],
-    me: M.meter ? oR(M.meter.t, 3) : -1, jk: M.juke > 0 ? 1 : 0,
+    dc: M.dc ? [M.dc[0], M.dc[1]] : [-1, -1], dr: olDrib(), me: M.meter ? oR(M.meter.t, 3) : -1, mr: M.meter && M.meter.rh ? 1 : 0, jk: M.juke > 0 ? 1 : 0,
     dk: D ? { k: D.k, i: D.i, s: DUNKS.indexOf(D.st), ph: D.ph, t: oR(D.t, 3), T: oR(D.T, 3), pt: oR(D.pt, 3), sq: D.seq.join(''), st: D.step, w: oR(D.win, 3), pf: D.perf } : null,
     ft: F ? { k: F.k, i: F.i, n: F.n, p: oR(F.pos, 3), s: F.state, d: F.dir, v: oR(F.spd, 3) } : null,
     sw: [oR(M.swish[0], 2), oR(M.swish[1], 2)], rs: oR(M.rimShake || 0, 2), ch: oR(M.cheer || 0, 2), tk: String(M.ticker || '').slice(0, 60),
     pp: M.pop.filter(p => p.t < .6).map(p => [p.id, p.s, oR(p.x, 1), oR(p.y, 1), p.z, p.c, p.sc]), bn: M.ban2, fb: M.fx.ban ? [M.fx.ban.s, M.fx.ban.sub || '', M.fx.ban.c] : null,
     sf: M.sfxLog.filter(x => M.t - x[0] < 1.2).map(x => [x[2], x[1]]), ak: OL.ack, fin: M.phase === 'final' ? 1 : 0 };
+}
+/* the handler's dribble, so both screens show the ball on the same hip (steals depend on it) */
+const DRIBT = Object.keys(DRIB);
+function olDrib() {
+  if (M.ball.mode !== 'held') return null; const h = M.tm[M.ball.k].ents[M.ball.i], d = h.dr; if (!d) return null;
+  return d.mv ? [d.side, DRIBT.indexOf(d.mv.type), oR(d.mv.t, 3), oR(d.mv.dur, 3), d.mv.from, d.mv.to] : [d.side, -1];
 }
 /* guest inputs arrive in the guest's mirrored frame */
 function olHostInput(i) {
@@ -4622,11 +4767,19 @@ function olHostInput(i) {
   for (const a of i.a || []) {
     if (!(a[0] > OL.ack)) continue; OL.ack = a[0];
     const k = a[1];
-    if (k === 'sd') { if (M.phase === 'ft' && M.ft && M.ft.k === 1 && M.ft.state === 'aim') { M.ft.pos = clamp(+a[2] || 0, 0, 1); ftShoot(); } else shootDown(1); }
+    if (k === 'sd') { if (M.phase === 'ft' && M.ft && M.ft.k === 1 && M.ft.state === 'aim') { M.ft.pos = clamp(+a[2] || 0, 0, 1); ftShoot(); } else shootDown(1, OL.rJukeT && a[3] ? (a[3] - OL.rJukeT) / 1000 : 9); }
     else if (k === 'su') shootUp(1, clamp((+a[2] || 0) / 1000 / METER_T, 0, METER_MAX));
     else if (k === 'q') { if (M.dunk && M.dunk.k === 1) qteInput(a[2] === 'J' ? 'J' : 'S', clamp(+a[3] || 0, 0, 1)); }
-    else if (k === 'j') { if (M.phase === 'live' && M.pos === 1 && M.ball.mode === 'held' && M.jukeCd <= 0) { const h = M.tm[1].ents[M.ball.i]; let x = -(+a[2] || 0), y = +a[3] || 0; if (Math.hypot(x, y) < .2) { x = HXS[1] - h.x; y = HY - h.y; } doJuke(h, x, y); } }
+    else if (k === 'j') {
+      if (M.phase === 'live' && M.pos === 1 && M.ball.mode === 'held') {
+        const h = M.tm[1].ents[M.ball.i], t = +a[4] || 0; let x = -(+a[2] || 0), y = +a[3] || 0; if (Math.hypot(x, y) < .2) { x = HXS[1] - h.x; y = HY - h.y; }
+        const r = humanJuke(h, x, y, OL.rJukeT && t ? (t - OL.rJukeT) / 1000 : 9); if (r === 'juke' || r === 'chain') OL.rJukeT = t;
+      }
+    }
     else if (k === 'p') passTo(1, clamp(a[2] | 0, 0, 4));
+    else if (k === 'bl') defJump(1);
+    else if (k === 'st') defSteal(1);
+    else if (k === 'sw') defSwitch(1, clamp(a[2] | 0, -1, 4));
   }
   if (i.pi) OL.pong = i.pi;
 }
@@ -4755,18 +4908,22 @@ function olGuestSend(force) {
 }
 function olAct(...a) { OL.pend.push([++OL.ackIn, ...a]); if (OL.pend.length > 12) OL.pend.shift(); olGuestSend(true); }
 const olMyBall = () => M && M.guestView && M.ball.mode === 'held' && M.ball.k === 0 && M.pos === 0;
+const olDefending = () => M && M.guestView && M.pos === 1 && M.phase !== 'ft' && M.phase !== 'final' && !(M.dunk && M.dunk.k === 0);
+function olSwitch(i) { OL.swI = i; OL.swT = performance.now(); if (i >= 0) M.myDc = i; olAct('sw', i); }
 function olGDown() {
   if (!M || !M.guestView || OLI.hold) return;
   const D = M.dunk;
   if (D && D.k === 0 && D.ph === 'qte') { olAct('q', 'S', oR(Math.max(0, 1 - D.t / stepDur(D)), 3)); return; }
   if (M.ft && M.ft.k === 0 && M.ft.state === 'aim' && OL.ftL && !OL.ftL.sent) { OL.ftL.sent = true; olAct('sd', oR(OL.ftL.pos, 3)); return; }
-  OLI.hold = true; OLI.t0 = performance.now(); olAct('sd', 0);
+  if (olDefending()) { olAct('bl'); return; }
+  OLI.hold = true; OLI.t0 = performance.now(); olAct('sd', 0, Math.round(OLI.t0));
 }
 function olGUp() { if (!OLI.hold) return; OLI.hold = false; olAct('su', Math.round(performance.now() - OLI.t0)); }
 function olGJuke() {
   if (!M || !M.guestView) return; const D = M.dunk;
   if (D && D.k === 0 && D.ph === 'qte') { olAct('q', 'J', oR(Math.max(0, 1 - D.t / stepDur(D)), 3)); return; }
-  if (olMyBall()) olAct('j', oR(OLI.x, 2), oR(OLI.y, 2));
+  if (olMyBall()) { const t = performance.now(); if (!(OL.jukeAt && t - OL.jukeAt < 2200 && t - OL.jukeAt > 560)) OL.jukeAt = t; olAct('j', oR(OLI.x, 2), oR(OLI.y, 2), Math.round(t)); }
+  else if (olDefending()) olAct('st');
 }
 function olReadKeys() {
   if (OLI.joy !== null) return; const k = OLI.keys;
@@ -4779,7 +4936,8 @@ function olKey(e, down) {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) e.preventDefault();
   if (k === ' ') { if (down) { if (!e.repeat) { audioInit(); olGDown(); } } else olGUp(); return; }
   if (k === 'Shift' || k === 'x' || k === 'j') { if (down && !e.repeat) olGJuke(); return; }
-  if (down && k >= '1' && k <= '5') { if (olMyBall()) olAct('p', +k - 1); return; }
+  if (down && k >= '1' && k <= '5') { if (olMyBall()) olAct('p', +k - 1); else if (olDefending()) olSwitch(+k - 1); return; }
+  if (k === 'q') { if (down && !e.repeat && olDefending()) olSwitch(-1); return; }
   if (k === 'Escape' || k === 'p') { if (down) onlineMenu(); return; }
   if (down) OLI.keys.add(k); else OLI.keys.delete(k);
   olReadKeys();
@@ -4798,10 +4956,10 @@ function olBindGuest() {
   const up = e => {
     if (!M) return; const p = M.ptrs.get(e.pointerId); if (!p) return; M.ptrs.delete(e.pointerId);
     if (OLI.joy === e.pointerId) { OLI.joy = null; M.joy = null; OLI.x = OLI.y = 0; M.in.x = M.in.y = 0; }
-    if (!p.moved && performance.now() - p.t < 450 && olMyBall()) {
-      const ox = cpx(M.cam); let best = -1, bd = 16;
-      M.tm[0].ents.forEach((e2, i) => { if (i === M.ball.i) return; const d = dst(p.vx, p.vy, cpx(e2.x) - ox, cpy(e2.y, e2.z) - e2.H / 2); if (d < bd) { bd = d; best = i; } });
-      if (best >= 0) olAct('p', best);
+    if (!p.moved && performance.now() - p.t < 450 && (olMyBall() || olDefending())) {
+      const ox = cpx(M.cam), mine = olMyBall(); let best = -1, bd = 16;
+      M.tm[0].ents.forEach((e2, i) => { if (mine && i === M.ball.i) return; const d = dst(p.vx, p.vy, cpx(e2.x) - ox, cpy(e2.y, e2.z) - e2.H / 2); if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) { if (mine) olAct('p', best); else olSwitch(best); }
     }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -4844,7 +5002,7 @@ function olGuestApply(dt) {
   if (sb[0] === 'pass') M.ball.to = sb[2];
   M.pos = 1 - S.po; M.q = S.q; M.clock = S.c; M.sc = S.sc; M.tm[0].score = S.s[1]; M.tm[1].score = S.s[0]; M.ticker = S.tk;
   M.swish = [S.sw[1], S.sw[0]]; M.rimShake = S.rs; M.cheer = S.ch;
-  M.phase = S.ph; M.meter = S.me >= 0 ? { t: S.me } : null; M.gather = null;
+  M.phase = S.ph; M.meter = S.me >= 0 ? { t: S.me, rh: !!S.mr } : null; M.gather = null;
   // my own ball handler: predicted from local input so moving feels immediate
   const mine = olMyBall() && S.ph === 'live' && !S.jk;
   if (mine) {
@@ -4858,14 +5016,34 @@ function olGuestApply(dt) {
     h.x = OL.pred.x; h.y = OL.pred.y; if (Math.abs(OLI.x) > .15) h.fx = OLI.x > 0 ? 1 : -1; h.moving = h.moving || Math.hypot(OLI.x, OLI.y) > .15;
     M.ball.x = h.x; M.ball.y = h.y;
   } else OL.pred = null;
+  // on defense: the defender I run, predicted while I steer him
+  M.myDc = OL.swT && performance.now() - OL.swT < 400 && OL.swI >= 0 ? OL.swI : M.pos === 1 && S.dc ? S.dc[1] : -1;
+  const steer = Math.hypot(OLI.x, OLI.y) > .2;
+  if (M.myDc >= 0 && M.pos === 1 && ['live', 'pass', 'meter', 'shot'].includes(S.ph)) {
+    const d = M.tm[0].ents[M.myDc], N = B0.s.e[5 + M.myDc], nx = olMirror(N[0]), ny = N[1];
+    if (!OL.dpred || OL.dpred.i !== M.myDc) OL.dpred = { i: M.myDc, x: d.x, y: d.y };
+    const P = OL.dpred;
+    if (steer && !N[10]) { const m = Math.max(1, Math.hypot(OLI.x, OLI.y)), sp = (13.2 + d.def * .65) * 1.12; P.x = clamp(P.x + OLI.x / m * sp * dt, .6, CL - .6); P.y = clamp(P.y + OLI.y / m * sp * dt, .8, CWD - .4); }
+    const ex = nx - P.x, ey = ny - P.y; if (Math.hypot(ex, ey) > 7) { P.x = nx; P.y = ny; } else { const kk = Math.min(1, dt * (steer && !N[10] ? 2.2 : 8)); P.x += ex * kk; P.y += ey * kk; }
+    d.x = P.x; d.y = P.y; if (steer && Math.abs(OLI.x) > .15) d.moving = true;
+  } else OL.dpred = null;
   // my jumper meter and dunk gather run locally from the button
   if (OLI.hold && olMyBall() && S.ph === 'live') {
     const h = M.tm[0].ents[M.ball.i], d = dst(h.x, h.y, HXS[0], HY), held = (performance.now() - OLI.t0) / 1000;
     if (d < DUNK_R && h.canD) { if (held < HOLD_T) M.gather = { t: held }; }
-    else if (d >= 6.25) { M.phase = 'meter'; M.meter = { t: held / METER_T }; }
+    else if (d >= 6.25) { const gap = OL.jukeAt ? (OLI.t0 - OL.jukeAt) / 1000 : 9; if (gap >= RHYTHM_W[0]) { M.phase = 'meter'; M.meter = { t: held / METER_T, rh: gap <= RHYTHM_W[1] }; } }
   }
-  if (S.ph === 'meter' && M.pos === 0 && OLI.hold) M.meter = { t: (performance.now() - OLI.t0) / 1000 / METER_T };
-  if (M.phase === 'live' && M.ball.mode === 'held') dribTick(M.tm[M.ball.k].ents[M.ball.i], dt);
+  if (S.ph === 'meter' && M.pos === 0 && OLI.hold) M.meter = { t: (performance.now() - OLI.t0) / 1000 / METER_T, rh: !!S.mr || !!(M.meter && M.meter.rh) };
+  if (M.phase === 'live' && M.ball.mode === 'held') {
+    const hh = M.tm[M.ball.k].ents[M.ball.i], r = S.dr;
+    if (r) {
+      const D2 = dribOf(hh), ty = r[1] >= 0 ? DRIBT[r[1]] : null, cur = D2.mv; D2.side = -r[0]; D2.last = M.t;
+      if (!ty) D2.mv = null;
+      else if (cur && cur.type === ty && cur.from === -r[4] && Math.abs(cur.t - r[2]) < .12) cur.t = Math.min(cur.dur, cur.t + dt);   // same move: keep it smooth between snapshots
+      else D2.mv = { type: ty, t: r[2], dur: r[3], from: -r[4], to: -r[5] };
+    }
+    else dribTick(hh, dt);
+  }
   // dunks: rebuild from the newest snapshot, advance its clock locally for the timing ring
   const dk = B0.s.dk;
   if (dk) {
@@ -4900,10 +5078,11 @@ function olGuestApply(dt) {
 }
 function olGuestHud() {
   const b = $('#bShoot'), j = $('#bJuke'); if (!b) return;
-  const mine = olMyBall() || (M.ft && M.ft.k === 0 && M.ft.state === 'aim') || (M.dunk && M.dunk.k === 0), lab = mine ? 'SHOOT' : 'DEFENSE';
-  if (M.hud.b !== lab) { M.hud.b = lab; b.textContent = lab; b.classList.toggle('ff', !mine); }
-  const jv = (olMyBall() && M.phase !== 'ft') || (M.dunk && M.dunk.k === 0);
+  const mine = olMyBall() || (M.ft && M.ft.k === 0 && M.ft.state === 'aim') || (M.dunk && M.dunk.k === 0), dfd = !mine && olDefending(), lab = mine ? 'SHOOT' : dfd ? 'BLOCK' : 'DEFENSE';
+  if (M.hud.b !== lab) { M.hud.b = lab; b.textContent = lab; b.classList.toggle('ff', !mine && !dfd); }
+  const jv = !!((olMyBall() && M.phase !== 'ft') || (M.dunk && M.dunk.k === 0) || dfd), jl = dfd ? 'STEAL' : 'JUKE';
   if (M.hud.j !== jv) { M.hud.j = jv; j.style.visibility = jv ? 'visible' : 'hidden'; }
+  if (M.hud.jl !== jl) { M.hud.jl = jl; j.textContent = jl; }
   const q = M.dunk && M.dunk.k === 0 && M.dunk.ph === 'qte' ? M.dunk.seq[M.dunk.step] : '';
   if (M.hud.q !== q) { M.hud.q = q; b.classList.toggle('qte', q === 'S'); j.classList.toggle('qte', q === 'J'); }
 }
@@ -4913,7 +5092,7 @@ function olBindOverlay() { const o = $('#pov'); if (o) o.addEventListener('click
 function onlineMenu() {
   const o = $('#pov'); if (!o || OL.result) return;
   o.hidden = false; o.innerHTML = `<div class="bx pbox"><span class="lbl">ONLINE GAME</span><p>${OL.ranked ? 'Leaving a ranked game counts as a loss.' : 'Your opponent will be told you left.'} The game keeps running while this is open.</p>
-    <ul class="how"><li><b>Move</b> Drag or WASD. <b>Pass</b> Tap a teammate or 1 to 5.</li><li><b>Shoot</b> Hold SHOOT, let go in the green. <b>Juke</b> Shift.</li><li><b>Rim</b> Tap to lay it up, hold to dunk. Defense plays itself.</li></ul>
+    <ul class="how"><li><b>Move</b> Drag or WASD. <b>Pass</b> Tap a teammate or 1 to 5.</li><li><b>Shoot</b> Hold SHOOT, let go in the green. <b>Juke</b> Shift.</li><li><b>Tech</b> Juke then juke back = CHAIN. Shoot right after a juke = RHYTHM. Hold away from the rim on release = FADEAWAY.</li><li><b>Rim</b> Tap to lay it up, hold to dunk.</li><li><b>Defense</b> You run the defender with the white ring. Let go of the stick and he guards on his own. BLOCK jumps to contest: time it with the shot. STEAL reaches for the ball: go when it is on your side or crossing in front of you. Miss and he stumbles, keep reaching and it is a foul. 1 to 5 or tap to switch, Q for the man nearest the ball.</li></ul>
     <div class="row"><button class="b warn" data-o="leave">LEAVE GAME</button><span class="sp"></span><button class="b hi" data-o="stay">KEEP PLAYING</button></div></div>`;
 }
 function olOv(a) {
