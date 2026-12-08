@@ -344,6 +344,11 @@ table.t td.tnm{width:100%;max-width:0}
 .gbig{font:700 36px/38px var(--h)}
 .nw{flex-wrap:nowrap;white-space:nowrap}
 .wire .wl{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbgrid{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px}
+.kbrow{display:grid;grid-template-columns:minmax(44px,1fr) 52px 52px;gap:3px;align-items:center}
+.kbrow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b.kbk{padding:0 2px;min-height:0;height:17px;line-height:15px;min-width:0;justify-content:center}
+.kbbox{max-height:96%;overflow-y:auto}
 </style>
 </head>
 <body>
@@ -3080,44 +3085,44 @@ function tapCourt(x, y) {
 function toggleFF() { if (!M) return; M.ff = !M.ff; G.settings.ff = M.ff; saveGame(); sfx('ui'); }
 function keyDown(e) {
   if (!M || M.dead || M.demo || M.guestView) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) e.preventDefault();
-  if (k === 'Escape' || k === 'p') { if (M.paused) resumeMatch(); else pauseMatch(false); return; }
-  if (M.paused) { if (k === ' ' || k === 'Enter') resumeMatch(); return; }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, a = kbAct(k);
+  if (kbBlocks(k)) e.preventDefault();
+  if (a === 'menu') { if (M.paused) { if (!KB.ret) resumeMatch(); } else pauseMatch(false); return; }
+  if (M.paused) { if ((a === 'shoot' || k === 'Enter') && !KB.ret) resumeMatch(); return; }
   audioInit();
-  if (k === 'f') { if (!M.online && !M.solo) toggleFF(); return; }
-  if (k === ' ') { if (!e.repeat) { if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0 && M.ft.state === 'aim') && !(M.phase === 'dunk' && M.dunk && !(M.dunk.k || 0))) { if (M.solo) { if (hDef(0)) defJump(0); else soloCall(); } else if (!M.online) toggleFF(); else if (M.phase !== 'dunk' || (M.dunk && M.dunk.k)) defJump(0); } else shootDown(); } return; }
-  if (k === 'Shift' || k === 'x' || k === 'j') { if (!e.repeat) userJuke(); return; }
-  if (k >= '1' && k <= '5') { if (M.phase === 'live' && userHas()) passTo(0, +k - 1); else if (hDef(0)) defSwitch(0, +k - 1); return; }
-  if (k === 'q' && hDef(0)) { defSwitch(0, -1); return; }
+  if (a === 'ff') { if (!M.online && !M.solo) toggleFF(); return; }
+  if (a === 'shoot') { if (!e.repeat) { if (!userHas() && !(M.phase === 'ft' && M.ft && M.ft.k === 0 && M.ft.state === 'aim') && !(M.phase === 'dunk' && M.dunk && !(M.dunk.k || 0))) { if (M.solo) { if (hDef(0)) defJump(0); else soloCall(); } else if (!M.online) toggleFF(); else if (M.phase !== 'dunk' || (M.dunk && M.dunk.k)) defJump(0); } else shootDown(); } return; }
+  if (a === 'juke') { if (!e.repeat) userJuke(); return; }
+  if (a && a[0] === 'p' && a.length === 2) { const n = +a[1]; if (M.phase === 'live' && userHas()) passTo(0, n - 1); else if (hDef(0)) defSwitch(0, n - 1); return; }
+  if (a === 'auto') { if (hDef(0)) defSwitch(0, -1); return; }
   M.keys.add(k);
   if (M.jukePend > 0) { readInput(); if (Math.hypot(M.in.x, M.in.y) >= .2) fireJuke(); }
 }
 function keyUp(e) {
   if (!M || M.dead || M.demo || M.guestView) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === ' ') { shootUp(); return; }
+  if (kbAct(k) === 'shoot') { shootUp(); return; }
   M.keys.delete(k);
 }
 function readInput() {
   if (M.joy !== null) return;
   const k = M.keys;
-  M.in.x = ((k.has('ArrowRight') || k.has('d')) ? 1 : 0) - ((k.has('ArrowLeft') || k.has('a')) ? 1 : 0);
-  M.in.y = ((k.has('ArrowDown') || k.has('s')) ? 1 : 0) - ((k.has('ArrowUp') || k.has('w')) ? 1 : 0);
+  M.in.x = (kbDown(k, 'right') ? 1 : 0) - (kbDown(k, 'left') ? 1 : 0);
+  M.in.y = (kbDown(k, 'down') ? 1 : 0) - (kbDown(k, 'up') ? 1 : 0);
 }
 function controlsHTML() {
   return `<ul class="how">
-    <li><b>Move</b> Drag on the court. WASD or arrows.</li>
-    <li><b>Pass</b> Tap a teammate. Keys 1 to 5.</li>
-    <li><b>Shoot</b> Hold SHOOT, let go in the green. Space.</li>
-    <li><b>Juke</b> A burst that can freeze your man. Shift.</li>
+    <li><b>Move</b> Drag on the court. ${kbMoveLabel()}.</li>
+    <li><b>Pass</b> Tap a teammate. Keys ${kbPassLabel()}.</li>
+    <li><b>Shoot</b> Hold SHOOT, let go in the green. ${kbLabel('shoot')}.</li>
+    <li><b>Juke</b> A burst that can freeze your man. ${kbLabel('juke')}.</li>
     <li><b>Tech</b> CHAIN: juke, then juke back the other way within half a second. Too soon or the same way and you lose the ball. RHYTHM: shoot right after a juke for a bigger green. FADEAWAY: hold away from the rim as you let go. Beats contests, smaller green.</li>
     <li><b>Rim</b> Near the rim, tap SHOOT to lay it up. Hold it to dunk, then hit each ring. High PWR players dunk more reliably.</li>
     <li><b>Legs</b> The bar under a name. Tired legs play worse and can get hurt dunking.</li>
     <li><b>Read D</b> Every team defends differently. Pass to the man marked OPEN.</li>
     <li><b>Buzzer</b> A shot in the air at 0.0 counts. Hold SHOOT through the horn.</li>
     <li><b>Heat</b> Three makes in a row: ON FIRE. Five: BLAZING, purple flames. Players also have hot and cold nights.</li>
-    <li><b>Defense</b> Plays itself. Pick a scheme with YOUR D before tip-off. F to fast forward.</li></ul>`;
+    <li><b>Defense</b> Plays itself. Pick a scheme with YOUR D before tip-off. ${kbLabel('ff')} to fast forward.</li></ul>`;
 }
 function pauseMatch(help) {
   if (M && M.online) { onlineMenu(); return; }
@@ -3126,7 +3131,7 @@ function pauseMatch(help) {
   const el = $('#pov'); el.hidden = false;
   const nm = ['OFF', 'MY TEAM', 'ALL'][G.settings.names];
   el.innerHTML = `<div class="bx pbox"><span class="lbl">${help ? 'HOW TO PLAY' : 'PAUSED'}</span>${M.solo ? soloControlsHTML() : controlsHTML()}
-    <div class="row"><button class="b" data-m="sound">SOUND ${G.settings.sound ? 'ON' : 'OFF'}</button><button class="b" data-m="names">NAMES ${nm}</button><button class="b" data-m="comm">BOOTH ${cmOn() ? 'ON' : 'OFF'}</button><button class="b" data-m="full">${ico('full', 7)} FULL</button>${help || M.tut ? '' : M.solo ? (simsLeft() > 0 ? `<button class="b" data-m="simend">SIM TO END (${simsLeft()})</button>` : '<button class="b" disabled>NO SIMS LEFT</button>') : '<button class="b" data-m="simend">SIM TO END</button>'}</div>
+    <div class="row"><button class="b" data-m="sound">SOUND ${G.settings.sound ? 'ON' : 'OFF'}</button><button class="b" data-m="names">NAMES ${nm}</button><button class="b" data-m="comm">BOOTH ${cmOn() ? 'ON' : 'OFF'}</button><button class="b" data-kb="open:pause">KEYS</button><button class="b" data-m="full">${ico('full', 7)} FULL</button>${help || M.tut ? '' : M.solo ? (simsLeft() > 0 ? `<button class="b" data-m="simend">SIM TO END (${simsLeft()})</button>` : '<button class="b" disabled>NO SIMS LEFT</button>') : '<button class="b" data-m="simend">SIM TO END</button>'}</div>
     <button class="b hi" data-m="resume">${help ? 'TIP OFF' : 'RESUME'}</button></div>`;
 }
 function resumeMatch() { if (!M) return; M.paused = false; $('#pov').hidden = true; M.last = performance.now(); }
@@ -5256,6 +5261,75 @@ function boot(data) {
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => (G ? { slot: G.slot } : {})); } catch (e) { /* not in the viewer */ }
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot);
 else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});
+/* ================= keybinds =================
+   Every keyboard action can be rebound, two keys per action. Bindings live in this browser (not in a save),
+   so they follow you into online games, the coach career and the player career alike. */
+const KB_ACTS = [
+  ['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right'],
+  ['shoot', 'Shoot'], ['juke', 'Juke'],
+  ['p1', 'Pass 1'], ['p2', 'Pass 2'], ['p3', 'Pass 3'], ['p4', 'Pass 4'], ['p5', 'Pass 5'],
+  ['auto', 'Auto D'], ['menu', 'Menu'], ['ff', 'Fast fwd']
+];
+const KB_DEF = { up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'], left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], shoot: [' ', ''], juke: ['Shift', 'x'], p1: ['1', ''], p2: ['2', ''], p3: ['3', ''], p4: ['4', ''], p5: ['5', ''], auto: ['q', ''], menu: ['Escape', 'p'], ff: ['f', ''] };
+const KB = { b: null, cap: null, ret: null };
+function kbLoad() {
+  if (KB.b) return KB.b;
+  let s = null; try { s = JSON.parse(localStorage.getItem('rb-keys') || 'null'); } catch (e) { s = null; }
+  KB.b = {}; for (const [a] of KB_ACTS) KB.b[a] = s && Array.isArray(s[a]) ? [s[a][0] || '', s[a][1] || ''] : KB_DEF[a].slice();
+  return KB.b;
+}
+function kbSave() { try { localStorage.setItem('rb-keys', JSON.stringify(KB.b)); } catch (e) { /* storage off: bindings last this visit */ } }
+const kbNorm = k => (k && k.length === 1 ? k.toLowerCase() : k);
+function kbAct(k) { const b = kbLoad(); k = kbNorm(k); if (!k) return null; for (const [a] of KB_ACTS) if (b[a][0] === k || b[a][1] === k) return a; return null; }
+const kbDown = (set, a) => { const b = kbLoad()[a]; return (b[0] && set.has(b[0])) || (b[1] && set.has(b[1])); };
+const KB_NAMES = { ' ': 'SPACE', ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Escape: 'ESC', Shift: 'SHIFT', Control: 'CTRL', Alt: 'ALT', Meta: 'CMD', Enter: 'ENTER', Backspace: 'BKSP', Tab: 'TAB', CapsLock: 'CAPS' };
+const kbName = k => (!k ? '-' : KB_NAMES[k] || k.toUpperCase());
+const kbLabel = a => kbLoad()[a].filter(Boolean).map(kbName).join(' / ') || 'UNBOUND';
+const kbMoveLabel = () => { const b = kbLoad(), w = ['up', 'left', 'down', 'right'].map(a => b[a][1] || b[a][0]); return /^[a-z]{4}$/.test(w.join('')) ? w.join('').toUpperCase() + ' or arrows' : 'your move keys'; };
+const kbPassLabel = () => ['p1', 'p2', 'p3', 'p4', 'p5'].map(a => kbName(kbLoad()[a][0])).join(' ');
+/* game keys skip the page; anything else stays with the browser */
+const kbBlocks = k => k === ' ' || /^Arrow/.test(k || '') || !!kbAct(k);
+
+function kbPanel(ctx) {
+  const b = kbLoad(), cap = KB.cap;
+  const cell = (a, i) => { const on = cap && cap.a === a && cap.i === i; return `<button class="b kbk ${on ? 'hi' : ''}" data-kb="set:${a}:${i}" aria-label="${KB_ACTS.find(x => x[0] === a)[1]} key ${i + 1}">${on ? 'PRESS A KEY' : kbName(b[a][i])}</button>`; };
+  const btns = `<div class="row" style="gap:8px;margin-bottom:4px"><button class="b" data-kb="reset">RESET TO DEFAULT</button><span class="sp"></span>${ctx === 'screen' ? '' : '<button class="b hi" data-kb="close">DONE</button>'}</div>`;
+  return `<div class="kbwrap">${btns}${cap ? '<p class="hi H">Press the key you want. ESC cancels.</p>' : '<p class="dim">Tap a slot, then press a key. Two keys per action; a key can only do one thing. SHOOT also blocks on defense (and calls for the ball in the player career). JUKE also steals and cuts. PASS 1-5 pick who you guard on defense. AUTO D hands your defender back to the computer.</p>'}
+    <div class="kbgrid">${KB_ACTS.map(([a, n]) => `<div class="kbrow"><span class="nm">${n}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join('')}</div></div>`;
+}
+function kbRender() {
+  if (SCR === 'keys' && !KB.ret) { rr(); return; }
+  const o = $('#pov'); if (o && !o.hidden) o.innerHTML = `<div class="bx pbox kbbox"><span class="lbl">KEYBINDS</span>${kbPanel(KB.ret)}</div>`;
+}
+function kbOpen(ret) { KB.cap = null; if (ret === 'screen') { KB.ret = null; go('keys'); return; } KB.ret = ret; const o = $('#pov'); if (!o) return; o.hidden = false; kbRender(); }
+function kbClose() {
+  KB.cap = null; const r = KB.ret; KB.ret = null;
+  if (r === 'pause' && M) pauseMatch(M.pauseHelp); else if (r === 'online' && M) onlineMenu(); else { const o = $('#pov'); if (o) o.hidden = true; }
+}
+function kbAssign(a, i, k) {
+  const b = kbLoad(); k = kbNorm(k);
+  for (const [x] of KB_ACTS) for (const j of [0, 1]) if (b[x][j] === k && !(x === a && j === i)) { b[x][j] = ''; if (typeof toast === 'function') toast(`${kbName(k)} was taken from "${KB_ACTS.find(y => y[0] === x)[1]}".`); }
+  b[a][i] = k; kbSave();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-kb]'); if (!t) return;
+  e.preventDefault(); e.stopPropagation(); if (typeof sfx === 'function') sfx('ui');
+  const [cmd, a, i] = t.dataset.kb.split(':');
+  if (cmd === 'open') kbOpen(a);
+  else if (cmd === 'set') { KB.cap = { a, i: +i }; kbRender(); }
+  else if (cmd === 'reset') { KB.b = null; try { localStorage.removeItem('rb-keys'); } catch (er) { /* fine */ } kbLoad(); KB.cap = null; kbRender(); }
+  else if (cmd === 'close') kbClose();
+}, true);
+/* while a slot is waiting for a key, that key goes to the slot and nowhere else */
+window.addEventListener('keydown', e => {
+  if (!KB.cap) { if (KB.ret && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); kbClose(); } return; }
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.key === 'Escape') { KB.cap = null; kbRender(); return; }
+  if (['Tab', 'Meta', 'Unidentified', 'Dead'].includes(e.key)) return;
+  kbAssign(KB.cap.a, KB.cap.i, e.key); KB.cap = null; kbRender();
+}, true);
+SCREENS.keys = () => `<div class="scr" style="gap:6px;padding-top:6px"><div class="top">${back(U.kbBack || 'title')}<h2 class="H2" style="white-space:nowrap">KEYBINDS</h2><span class="sp"></span><span class="dim">Saved in this browser. Used online and offline.</span></div><div class="list grow" style="min-height:0">${kbPanel('screen')}</div></div>`;
+ACT.kbScreen = from => { U.kbBack = from || 'title'; KB.cap = null; KB.ret = null; go('keys'); };
 /* ================= PLAY ONLINE (prototype) =================
    Your franchise's starting five against a friend's, on the full match engine. Each player runs their own offense; defense plays itself.
    Host-authoritative: the host runs the real game with the guest's inputs driving team 1; the guest draws mirrored snapshots
@@ -5565,18 +5639,18 @@ function olGJuke() {
 }
 function olReadKeys() {
   if (OLI.joy !== null) return; const k = OLI.keys;
-  OLI.x = ((k.has('ArrowRight') || k.has('d')) ? 1 : 0) - ((k.has('ArrowLeft') || k.has('a')) ? 1 : 0);
-  OLI.y = ((k.has('ArrowDown') || k.has('s')) ? 1 : 0) - ((k.has('ArrowUp') || k.has('w')) ? 1 : 0);
+  OLI.x = (kbDown(k, 'right') ? 1 : 0) - (kbDown(k, 'left') ? 1 : 0);
+  OLI.y = (kbDown(k, 'down') ? 1 : 0) - (kbDown(k, 'up') ? 1 : 0);
 }
 function olKey(e, down) {
   if (!M || !M.guestView || M.dead) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(k)) e.preventDefault();
-  if (k === ' ') { if (down) { if (!e.repeat) { audioInit(); olGDown(); } } else olGUp(); return; }
-  if (k === 'Shift' || k === 'x' || k === 'j') { if (down && !e.repeat) olGJuke(); return; }
-  if (down && k >= '1' && k <= '5') { if (olMyBall()) olAct('p', +k - 1); else if (olDefending()) olSwitch(+k - 1); return; }
-  if (k === 'q') { if (down && !e.repeat && olDefending()) olSwitch(-1); return; }
-  if (k === 'Escape' || k === 'p') { if (down) onlineMenu(); return; }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, a = kbAct(k);
+  if (kbBlocks(k)) e.preventDefault();
+  if (a === 'shoot') { if (down) { if (!e.repeat) { audioInit(); olGDown(); } } else olGUp(); return; }
+  if (a === 'juke') { if (down && !e.repeat) olGJuke(); return; }
+  if (a && a[0] === 'p' && a.length === 2) { if (down) { const n = +a[1] - 1; if (olMyBall()) olAct('p', n); else if (olDefending()) olSwitch(n); } return; }
+  if (a === 'auto') { if (down && !e.repeat && olDefending()) olSwitch(-1); return; }
+  if (a === 'menu') { if (down && !KB.ret) onlineMenu(); return; }
   if (down) OLI.keys.add(k); else OLI.keys.delete(k);
   olReadKeys();
 }
@@ -5731,8 +5805,8 @@ function olBindOverlay() { const o = $('#pov'); if (o) o.addEventListener('click
 function onlineMenu() {
   const o = $('#pov'); if (!o || OL.result) return;
   o.hidden = false; o.innerHTML = `<div class="bx pbox"><span class="lbl">ONLINE GAME</span><p>${OL.ranked ? 'Leaving a ranked game counts as a loss.' : 'Your opponent will be told you left.'} The game keeps running while this is open.</p>
-    <ul class="how"><li><b>Move</b> Drag or WASD. <b>Pass</b> Tap a teammate or 1 to 5.</li><li><b>Shoot</b> Hold SHOOT, let go in the green. <b>Juke</b> Shift.</li><li><b>Tech</b> Juke then juke back = CHAIN. Shoot right after a juke = RHYTHM. Hold away from the rim on release = FADEAWAY.</li><li><b>Rim</b> Tap to lay it up, hold to dunk.</li><li><b>Skill rules</b> Only the players you two are running use their real ratings. Everyone else plays like an average player on both teams. No streak or clutch bonuses. A green release on a wide open shot almost always goes in, a hand in your face almost never.</li><li><b>Defense</b> You run the defender with the white ring. Let go of the stick and he guards on his own. BLOCK jumps to contest: time it with the shot. STEAL reaches for the ball: go when it is on your side or crossing in front of you. Miss and he stumbles, keep reaching and it is a foul. 1 to 5 or tap to switch, Q for the man nearest the ball.</li></ul>
-    <div class="row"><button class="b warn" data-o="leave">LEAVE GAME</button><span class="sp"></span><button class="b hi" data-o="stay">KEEP PLAYING</button></div></div>`;
+    <ul class="how"><li><b>Move</b> Drag or ${kbMoveLabel()}. <b>Pass</b> Tap a teammate or ${kbPassLabel()}.</li><li><b>Shoot</b> Hold SHOOT (${kbLabel('shoot')}), let go in the green. <b>Juke</b> ${kbLabel('juke')}.</li><li><b>Tech</b> Juke then juke back = CHAIN. Shoot right after a juke = RHYTHM. Hold away from the rim on release = FADEAWAY.</li><li><b>Rim</b> Tap to lay it up, hold to dunk.</li><li><b>Skill rules</b> Only the players you two are running use their real ratings. Everyone else plays like an average player on both teams. No streak or clutch bonuses. A green release on a wide open shot almost always goes in, a hand in your face almost never.</li><li><b>Defense</b> You run the defender with the white ring. Let go of the stick and he guards on his own. BLOCK jumps to contest: time it with the shot. STEAL reaches for the ball: go when it is on your side or crossing in front of you. Miss and he stumbles, keep reaching and it is a foul. 1 to 5 or tap to switch, Q for the man nearest the ball.</li></ul>
+    <div class="row"><button class="b warn" data-o="leave">LEAVE GAME</button><button class="b" data-kb="open:online">KEYBINDS</button><span class="sp"></span><button class="b hi" data-o="stay">KEEP PLAYING</button></div></div>`;
 }
 function olOv(a) {
   const o = $('#pov');
@@ -5798,7 +5872,7 @@ AFTER.ol = () => {
 SCREENS.ollobby = () => {
   const room = !!OL.room, inc = OL.inc, list = OL.lobby || [];
   return `<div class="scr" style="gap:8px"><div class="top">${back('ol')}<h2 class="H2">PLAY A FRIEND</h2>
-    <button class="b ${OL.ranked ? 'hi' : ''}" data-act="olRk">${OL.ranked ? 'RANKED' : 'CASUAL'}</button></div>
+    <button class="b" data-act="kbScreen" data-id="ollobby">KEYBINDS</button><button class="b ${OL.ranked ? 'hi' : ''}" data-act="olRk">${OL.ranked ? 'RANKED' : 'CASUAL'}</button></div>
   ${inc ? `<div class="bx vsinc"><span class="lbl">CHALLENGE</span><div class="row"><span class="H sp">${esc(inc.nm)} (${esc(inc.tm)}) wants a ${inc.rk ? 'ranked' : 'casual'} game.</span><button class="b" data-act="olDecline">NO</button><button class="b hi" data-act="olAccept">PLAY</button></div></div>` : ''}
   <div class="row" style="gap:12px;align-items:stretch;flex:1;min-height:0">
     ${room ? `<div class="bx" style="flex:1.2;display:flex;flex-direction:column;min-height:0"><span class="lbl">ON THIS PAGE NOW</span>
@@ -6311,9 +6385,9 @@ function soloDraw(g) {
 function soloControlsHTML() {
   return `<ul class="how">
     <li><b>You</b> You play one man, marked with a green ring and arrow. The game runs your teammates.</li>
-    <li><b>Ball</b> When you have it: everything you know. Hold SHOOT, JUKE with Shift, pass with 1 to 5 or a tap.</li>
-    <li><b>Without it</b> Move to get open. CALL (Space) asks for the ball; the more the coach trusts you, the more you get it. CUT (Shift) bursts to the rim.</li>
-    <li><b>Defense</b> Stay on your man. BLOCK (Space) to contest, STEAL (Shift) when the ball is on your side. Points he scores count against your grade.</li>
+    <li><b>Ball</b> When you have it: everything you know. Hold SHOOT (${kbLabel('shoot')}), JUKE with ${kbLabel('juke')}, pass with ${kbPassLabel()} or a tap.</li>
+    <li><b>Without it</b> Move to get open. CALL (${kbLabel('shoot')}) asks for the ball; the more the coach trusts you, the more you get it. CUT (${kbLabel('juke')}) bursts to the rim.</li>
+    <li><b>Defense</b> Stay on your man. BLOCK (${kbLabel('shoot')}) to contest, STEAL (${kbLabel('juke')}) when the ball is on your side. Points he scores count against your grade.</li>
     <li><b>Minutes</b> Your role decides which quarters you play. Sit and the quarter is simmed from the bench.</li></ul>`;
 }
 /* ================= the broadcast booth: play-by-play and color commentary over every game ================= */
